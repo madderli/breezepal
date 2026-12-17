@@ -1,4 +1,4 @@
-from beivymate.model.relation import RequirementProductRelation
+from breezepal.model.relation import RequirementProductRelation
 
 def test_requirement_can_relate_to_multiple_products():
     his_relation = RequirementProductRelation(

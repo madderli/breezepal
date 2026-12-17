@@ -1,4 +1,4 @@
-from beivymate.model.entity.product_feature import ProductFeature
+from breezepal.model.entity.product_feature import ProductFeature
 
 def test_product_feature():
     product_feature_data = {

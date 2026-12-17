@@ -1,10 +1,10 @@
 from pathlib import Path
 
-import beivymate.application.composition as composition
+import breezepal.application.composition as composition
 
-from beivymate.application.composition import create_tester_agent
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.llm.models import LLMResponse
+from breezepal.application.composition import create_tester_agent
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.llm.models import LLMResponse
 
 
 class FakeLLMGateway:

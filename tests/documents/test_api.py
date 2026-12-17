@@ -1,7 +1,7 @@
 from pathlib import Path
 from fastapi.testclient import TestClient
-from beivymate.application.web import create_app
-from beivymate.documents.models import DocumentOrigin,OutputPolicy
+from breezepal.application.web import create_app
+from breezepal.documents.models import DocumentOrigin,OutputPolicy
 
 
 def test_authenticated_document_edits_and_template_conflicts(tmp_path):

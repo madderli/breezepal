@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "beivymate"
+name = "breezepal"
 version = "0.1.0"
-description = "BeIvyMate is a AI Worker Agent."
+description = "BreezePal is a AI Worker Agent."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -29,7 +29,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["beivymate*"]
+include = ["breezepal*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -37,4 +37,4 @@ pythonpath = ["src"]
 markers = ["llm: integration tests requiring a real LLM service (opt in with --run-llm)"]
 
 [tool.setuptools.package-data]
-beivymate = ["builtin/skills/**/*", "builtin/authoring/*"]
+breezepal = ["builtin/skills/**/*", "builtin/authoring/*"]

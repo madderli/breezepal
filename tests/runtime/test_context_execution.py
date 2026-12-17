@@ -1,4 +1,4 @@
-from beivymate.runtime.context import AgentContext
+from breezepal.runtime.context import AgentContext
 
 
 def test_context_execution_context():

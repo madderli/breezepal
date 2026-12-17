@@ -1,11 +1,11 @@
 import pytest
 from pydantic import ValidationError
 
-from beivymate.runtime.llm.models import (
+from breezepal.runtime.llm.models import (
     ChatMessage,
     LLMResponse,
 )
-from beivymate.runtime.llm.provider import LLMProvider
+from breezepal.runtime.llm.provider import LLMProvider
 
 
 class FakeProvider:

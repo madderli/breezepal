@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.agent.tester.skills.requirement_understand import RequirementUnderstandSkill as UnderstandingSkill
-from beivymate.configuration.loader import load_template_definition
-from beivymate.model.entity.requirement import Requirement
-from beivymate.model.artifact.requirement_understanding import UnderstandingData
+from breezepal.agent.tester.skills.requirement_understand import RequirementUnderstandSkill as UnderstandingSkill
+from breezepal.configuration.loader import load_template_definition
+from breezepal.model.entity.requirement import Requirement
+from breezepal.model.artifact.requirement_understanding import UnderstandingData
 
 
 ROOT = Path(__file__).resolve().parents[3] / "tests/fixtures/legacy-resources/skills/tester/requirement_understand/templates"

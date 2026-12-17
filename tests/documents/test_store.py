@@ -1,9 +1,9 @@
 from pathlib import Path
 import pytest
-from beivymate.documents.models import DocumentOrigin, OutputPolicy, KnowledgeTarget
-from beivymate.documents.service import DocumentStore
-from beivymate.documents.connector import VersionConflict
-from beivymate.documents.paths import output_root
+from breezepal.documents.models import DocumentOrigin, OutputPolicy, KnowledgeTarget
+from breezepal.documents.service import DocumentStore
+from breezepal.documents.connector import VersionConflict
+from breezepal.documents.paths import output_root
 
 
 @pytest.fixture

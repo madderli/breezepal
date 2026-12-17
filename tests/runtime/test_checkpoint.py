@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.configuration.models import WorkflowDefinition, WorkflowStepDefinition
-from beivymate.runtime.checkpoint import Checkpoint
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.runtime import Runtime
-from beivymate.runtime.skill import Skill
-from beivymate.runtime.skill_registry import SkillRegistry
-from beivymate.runtime.workflow import Workflow
+from breezepal.configuration.models import WorkflowDefinition, WorkflowStepDefinition
+from breezepal.runtime.checkpoint import Checkpoint
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.runtime import Runtime
+from breezepal.runtime.skill import Skill
+from breezepal.runtime.skill_registry import SkillRegistry
+from breezepal.runtime.workflow import Workflow
 
 
 class ProducingSkill(Skill):
@@ -137,11 +137,11 @@ def test_explicit_workflow_cannot_bypass_confirmation():
 
 def test_real_artifact_restores_types_and_records_version(tmp_path):
     import json
-    from beivymate.agent.tester.skills.requirement_understand import RequirementUnderstandSkill
-    from beivymate.configuration.models import TemplateDefinition
-    from beivymate.model.artifact.requirement_understanding import UnderstandingArtifact, UnderstandingData
-    from beivymate.model.entity.requirement import Requirement
-    from beivymate.runtime.llm.models import LLMResponse
+    from breezepal.agent.tester.skills.requirement_understand import RequirementUnderstandSkill
+    from breezepal.configuration.models import TemplateDefinition
+    from breezepal.model.artifact.requirement_understanding import UnderstandingArtifact, UnderstandingData
+    from breezepal.model.entity.requirement import Requirement
+    from breezepal.runtime.llm.models import LLMResponse
 
     class Gateway:
         calls = 0

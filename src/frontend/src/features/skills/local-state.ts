@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 
-const prefix = "beivymate.ui.v1.";
+const prefix = "breezepal.ui.v1.";
+const legacyPrefix = "beivymate.ui.v1.";
+
+export function readStoredPreference(key: string) {
+  return localStorage.getItem(prefix + key) ?? localStorage.getItem(legacyPrefix + key);
+}
 export function readLocal<T>(
   key: string,
   initial: () => T,
   validate?: (value: unknown) => boolean,
 ): T {
   try {
-    const raw = localStorage.getItem(prefix + key);
+    const raw = readStoredPreference(key);
     if (raw !== null) {
       const value = JSON.parse(raw);
       const fallback = initial();
@@ -28,7 +33,7 @@ function writeLocal(key: string, value: unknown) {
   try {
     localStorage.setItem(prefix + key, JSON.stringify(value));
   } catch {
-    window.dispatchEvent(new Event("beivymate-storage-error"));
+    window.dispatchEvent(new Event("breezepal-storage-error"));
   }
 }
 export function useLocalState<T>(

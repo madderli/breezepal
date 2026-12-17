@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from beivymate.configuration.models import (
+from breezepal.configuration.models import (
     LLMSelection,
     ModelDefinition,
 )

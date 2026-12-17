@@ -1,8 +1,8 @@
 import pytest
-from beivymate.configuration.skill_package import SkillDefinition
-from beivymate.documents.models import OutputPolicy, DocumentRef
-from beivymate.documents.runtime import materialize, validate_documents, accept_documents, store_for
-from beivymate.runtime.context import AgentContext
+from breezepal.configuration.skill_package import SkillDefinition
+from breezepal.documents.models import OutputPolicy, DocumentRef
+from breezepal.documents.runtime import materialize, validate_documents, accept_documents, store_for
+from breezepal.runtime.context import AgentContext
 
 
 def test_multiple_outputs_required_missing_and_restart(tmp_path):
@@ -28,7 +28,7 @@ def test_multiple_outputs_required_missing_and_restart(tmp_path):
 
 def test_builtin_integrity_failure_is_visible(tmp_path,monkeypatch):
     import hashlib,json
-    from beivymate.configuration import integrity
+    from breezepal.configuration import integrity
     monkeypatch.setattr(integrity,'ROOT',tmp_path)
     path=tmp_path/'skills/test/SKILL.md';path.parent.mkdir(parents=True);path.write_bytes(b'release')
     (tmp_path/'builtin-manifest.json').write_text(json.dumps({'skills/test/SKILL.md':hashlib.sha256(b'release').hexdigest()}))
@@ -48,8 +48,8 @@ def test_materialization_rejects_mislabeled_content(tmp_path,filename,content):
 
 
 def test_exporter_directory_respects_customer_root_and_default(tmp_path):
-    from beivymate.configuration.skill_package import SkillCatalog
-    from beivymate.documents.runtime import prepare_output_directory
+    from breezepal.configuration.skill_package import SkillCatalog
+    from breezepal.documents.runtime import prepare_output_directory
     from pathlib import Path
     spec=SkillCatalog(Path(__file__).resolve().parents[2]/'tests/fixtures/legacy-resources/skills').get('test_report')
     context=AgentContext()
@@ -67,9 +67,9 @@ def test_exporter_directory_respects_customer_root_and_default(tmp_path):
 @pytest.mark.parametrize('executor,key',[('test_design','design_output_directory'),('test_report','report_output_directory')])
 def test_export_and_managed_files_share_legacy_customer_root(tmp_path,executor,key):
     from pathlib import Path
-    from beivymate.configuration.skill_package import SkillCatalog
-    from beivymate.documents.runtime import prepare_output_directory,resolved_output_root
-    from beivymate.documents.models import DocumentOrigin
+    from breezepal.configuration.skill_package import SkillCatalog
+    from breezepal.documents.runtime import prepare_output_directory,resolved_output_root
+    from breezepal.documents.models import DocumentOrigin
     spec=SkillCatalog(Path(__file__).resolve().parents[2]/'tests/fixtures/legacy-resources/skills').get(executor)
     context=AgentContext()
     for name,value in {'document_store_directory':str(tmp_path/'data'),'run_id':'run','step_id':'step',key:str(tmp_path/'customer')}.items():context.set(name,value)
@@ -89,8 +89,8 @@ def test_export_and_managed_files_share_legacy_customer_root(tmp_path,executor,k
 
 def test_repeated_export_steps_do_not_treat_generated_path_as_customer_config(tmp_path):
     from pathlib import Path
-    from beivymate.configuration.skill_package import SkillCatalog
-    from beivymate.documents.runtime import prepare_output_directory
+    from breezepal.configuration.skill_package import SkillCatalog
+    from breezepal.documents.runtime import prepare_output_directory
     spec=SkillCatalog(Path(__file__).resolve().parents[2]/'tests/fixtures/legacy-resources/skills').get('test_report')
     context=AgentContext()
     context.set('document_store_directory',str(tmp_path/'data'));context.set('run_id','run')

@@ -2,7 +2,7 @@ from pathlib import Path
 
 
 def test_resolver_supports_other_skill_template(tmp_path):
-    from beivymate.configuration.template_resolver import TemplateResolver
+    from breezepal.configuration.template_resolver import TemplateResolver
     template = tmp_path / "tester/test_analysis/templates/zh-CN/DefaultTestAnalysisTemplate.md"
     template.parent.mkdir(parents=True)
     template.write_text("Test fixture only", encoding="utf-8")
@@ -10,7 +10,7 @@ def test_resolver_supports_other_skill_template(tmp_path):
 
 import pytest
 
-from beivymate.configuration.template_resolver import (
+from breezepal.configuration.template_resolver import (
     TemplateResolver,
 )
 

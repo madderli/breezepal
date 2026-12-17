@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from beivymate.agent.tester.agent import TesterAgent
-from beivymate.application.composition import (
+from breezepal.agent.tester.agent import TesterAgent
+from breezepal.application.composition import (
     create_tester_agent,
 )
-from beivymate.model.entity.requirement import Requirement
+from breezepal.model.entity.requirement import Requirement
 
 
 class FakeLLMResponse:

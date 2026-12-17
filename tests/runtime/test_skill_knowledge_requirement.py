@@ -1,6 +1,6 @@
-from beivymate.knowledge.models import KnowledgeRequirement
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.skill import Skill
+from breezepal.knowledge.models import KnowledgeRequirement
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.skill import Skill
 
 
 def test_skill_has_no_knowledge_requirements_by_default():

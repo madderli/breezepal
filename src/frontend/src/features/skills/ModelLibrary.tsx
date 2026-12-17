@@ -98,7 +98,7 @@ export default function ModelLibrary({
       setLifecycle(result);
       await loadLifecycle();
       await reload();
-      window.dispatchEvent(new Event("beivymate-models-changed"));
+      window.dispatchEvent(new Event("breezepal-models-changed"));
       if (result.errors?.length)
         feedback(
           result.errors
@@ -589,7 +589,7 @@ export default function ModelLibrary({
           changed={async () => {
             await reload();
             await loadLifecycle();
-            window.dispatchEvent(new Event("beivymate-models-changed"));
+            window.dispatchEvent(new Event("breezepal-models-changed"));
           }}
           upgrade={() =>
             setMaintenance({ source: maintenance.source, action: "replace" })

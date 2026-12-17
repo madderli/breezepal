@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from beivymate.knowledge.models import KnowledgeDocument
+from breezepal.knowledge.models import KnowledgeDocument
 
 
 def create_document(**overrides) -> KnowledgeDocument:

@@ -1,7 +1,7 @@
 from pydantic import ValidationError
 import pytest
 
-from beivymate.model.entity.test_requirement_understand import (
+from breezepal.model.entity.test_requirement_understand import (
     TesterRequirementUnderstanding,
 )
 

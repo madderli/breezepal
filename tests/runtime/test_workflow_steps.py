@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.configuration.loader import load_workflow_definition
-from beivymate.configuration.models import WorkflowDefinition
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.runtime import Runtime
-from beivymate.runtime.skill import Skill
-from beivymate.runtime.skill_registry import SkillRegistry
+from breezepal.configuration.loader import load_workflow_definition
+from breezepal.configuration.models import WorkflowDefinition
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.runtime import Runtime
+from breezepal.runtime.skill import Skill
+from breezepal.runtime.skill_registry import SkillRegistry
 
 
 class RecordingSkill(Skill):

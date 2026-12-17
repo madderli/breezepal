@@ -224,11 +224,11 @@ export default function SkillCenter({
     };
     load();
     window.addEventListener("focus", load);
-    window.addEventListener("beivymate-models-changed", load);
+    window.addEventListener("breezepal-models-changed", load);
     return () => {
       active = false;
       window.removeEventListener("focus", load);
-      window.removeEventListener("beivymate-models-changed", load);
+      window.removeEventListener("breezepal-models-changed", load);
     };
   }, [page]);
 

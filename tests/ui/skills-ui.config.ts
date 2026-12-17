@@ -1,6 +1,6 @@
 import { defineConfig } from "../../src/frontend/node_modules/@playwright/test";
 import base from "./skill-center.config";
-process.env.BEIVYMATE_SKILLS_UI = "1";
+process.env.BREEZEPAL_SKILLS_UI = "1";
 export default defineConfig({
   ...base,
   testMatch: [

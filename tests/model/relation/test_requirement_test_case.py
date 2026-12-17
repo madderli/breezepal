@@ -1,4 +1,4 @@
-from beivymate.model.relation import RequirementTestCaseRelation
+from breezepal.model.relation import RequirementTestCaseRelation
 
 def test_requirement_can_relate_to_multiple_test_cases():
     relation_1 = RequirementTestCaseRelation(

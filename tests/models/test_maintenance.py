@@ -13,7 +13,7 @@ def api(tmp_path):
 
 
 def directory(monkeypatch, entries=None):
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',lambda *args,**kwargs:{'data':entries or [{'id':'provider-a'},{'id':'provider-b'},{'id':'provider-new'}]})
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',lambda *args,**kwargs:{'data':entries or [{'id':'provider-a'},{'id':'provider-b'},{'id':'provider-new'}]})
 
 
 def candidate(client,monkeypatch,source='a',target='provider-b'):
@@ -86,7 +86,7 @@ def test_atomic_failure_rolls_back_all_files_and_chats(api,monkeypatch):
     original=entry.read_bytes()
     client.put('/api/v1/conversations/global/model',json={'model':'a'})
     body=candidate(client,monkeypatch);plan=preview(client,body)
-    import beivymate.models.maintenance as module
+    import breezepal.models.maintenance as module
     write=module.atomic_write;failed=False
     def fail(path,raw):
         nonlocal failed
@@ -145,7 +145,7 @@ def test_retirement_checks_unknown_offline_and_runtime_fallback(api,monkeypatch)
     result=client.post('/api/v1/models/resolve',json={'selection':'a'})
     assert result.status_code==200 and result.json()['modelId']=='b'
     def fail(*a,**k):raise RuntimeError('无法连接厂商')
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',fail)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',fail)
     result=client.post('/api/v1/models/lifecycle/check',json={})
     assert result.status_code==200 and result.json()['errors']
     assert result.json()['models']['a']['shutdownDate']==shutdown
@@ -168,8 +168,8 @@ def test_frozen_gateway_rechecks_retirement_without_changing_snapshot(api,monkey
     assert gateway.snapshot['candidates'][0]['id']=='a'
     directory(monkeypatch,[{'id':'provider-a','shutdown_date':(date.today()-timedelta(days=1)).isoformat()},{'id':'provider-b'}])
     client.post('/api/v1/models/lifecycle/check',json={})
-    from beivymate.models.runtime import FrozenGateway
-    from beivymate.runtime.llm.models import LLMRequest,ChatMessage,LLMResponse
+    from breezepal.models.runtime import FrozenGateway
+    from breezepal.runtime.llm.models import LLMRequest,ChatMessage,LLMResponse
     seen=[]
     class Provider:
         def chat(self,request):seen.append(request.model);return LLMResponse(model=request.model,content='ok')
@@ -192,14 +192,14 @@ def test_workflow_step_replacement_and_package_independence(api,monkeypatch):
     assert next(i for i in plan['items'] if i['id']==ref)['eligible']
     response=client.post('/api/v1/models/maintenance/commit',json={**body,'revision':plan['revision'],'selected':[ref]})
     assert response.status_code==200,response.text
-    from beivymate.configuration.loader import load_workflow_definition
+    from breezepal.configuration.loader import load_workflow_definition
     assert load_workflow_definition(path).resolved_steps()[0].model=='b'
     assert client.post('/api/v1/models/maintenance/workflows/custom_flow/publish').status_code==422
     validated=client.post('/api/v1/models/maintenance/workflows/custom_flow/validate')
     assert validated.status_code==200 and validated.json()['state']=='validated',validated.text
     assert client.post('/api/v1/models/maintenance/workflows/custom_flow/publish').status_code==200
 
-    from beivymate.application.composition import create_tester_agent
+    from breezepal.application.composition import create_tester_agent
     resolved=[]
     def resolve(spec):resolved.append(spec.model);return object(),spec.model
     agent=create_tester_agent(str(path),object(),'fallback',skill_model_resolver=resolve, builtin_skill_root=Path(__file__).resolve().parents[2] / 'tests/fixtures/legacy-resources/skills')

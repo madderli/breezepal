@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.application.composition import create_tester_agent
-from beivymate.model.artifact.requirement_understanding import UnderstandingData
-from beivymate.model.artifact.test_analysis import AnalysisData, AnalysisArtifact
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMResponse
-from beivymate.agent.tester.skills.test_analysis import TestAnalysisSkill as AnalysisSkill
-from beivymate.configuration.models import TemplateDefinition
+from breezepal.application.composition import create_tester_agent
+from breezepal.model.artifact.requirement_understanding import UnderstandingData
+from breezepal.model.artifact.test_analysis import AnalysisData, AnalysisArtifact
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMResponse
+from breezepal.agent.tester.skills.test_analysis import TestAnalysisSkill as AnalysisSkill
+from breezepal.configuration.models import TemplateDefinition
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / 'resources/configuration/workflow/m6_test_analysis.md'
@@ -74,7 +74,7 @@ def test_analysis_rejects_bad_upstream_before_llm(tmp_path,mode):
     a,path,state = waiting(provider,tmp_path)
     context = AgentContext.restore(state.context)
     upstream = context.get('requirement_understand_artifact')
-    from beivymate.runtime.checkpoint import digest
+    from breezepal.runtime.checkpoint import digest
     context.set('accepted_artifact_hashes',{} if mode == 'unaccepted' else {upstream.id:digest(upstream)})
     req = context.get('requirement')
     if mode == 'changed_requirement':

@@ -58,7 +58,7 @@ type Data = {
   flows: Flow[];
   tasks: Task[];
 };
-const storageKey = "beivymate-agent-design-demo-v1";
+const storageKey = "breezepal-agent-design-demo-v1";
 const initialSteps: Step[] = [
   { name: "需求理解", skill: "s1", human: true },
   { name: "测试分析", skill: "s2", human: true },

@@ -1,17 +1,17 @@
 from pathlib import Path
 
-from beivymate.configuration.loader import (
+from breezepal.configuration.loader import (
     load_template_definition,
 )
-from beivymate.configuration.models import TemplateDefinition
-from beivymate.knowledge.models import KnowledgeDocument
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.context import AgentContext
+from breezepal.configuration.models import TemplateDefinition
+from breezepal.knowledge.models import KnowledgeDocument
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.context import AgentContext
 
-from beivymate.agent.tester.skills.requirement_understand import (
+from breezepal.agent.tester.skills.requirement_understand import (
     RequirementUnderstandSkill,
 )
-from beivymate.runtime.llm.models import LLMResponse
+from breezepal.runtime.llm.models import LLMResponse
 
 
 class FakeResponse:

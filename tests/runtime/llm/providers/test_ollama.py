@@ -1,11 +1,11 @@
 import pytest
 
-from beivymate.runtime.llm.models import (
+from breezepal.runtime.llm.models import (
     ChatMessage,
     LLMConnectionConfig,
     LLMRequest,
 )
-from beivymate.runtime.llm.providers.ollama import (
+from breezepal.runtime.llm.providers.ollama import (
     OllamaProvider,
 )
 

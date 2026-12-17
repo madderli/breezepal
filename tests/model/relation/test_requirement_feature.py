@@ -1,4 +1,4 @@
-from beivymate.model.relation.requirement_feature import RequirementFeatureRelation
+from breezepal.model.relation.requirement_feature import RequirementFeatureRelation
 
 def test_requirement_can_relate_to_multiple_features():
     requirement_feature_relation_1 = RequirementFeatureRelation(

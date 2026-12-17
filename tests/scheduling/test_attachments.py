@@ -1,7 +1,7 @@
 from io import BytesIO
 from zipfile import ZipFile
 import pytest
-from beivymate.application.attachment_text import extract
+from breezepal.application.attachment_text import extract
 
 def test_word_and_excel_text_are_explicit():
     stream = BytesIO()

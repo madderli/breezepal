@@ -1,8 +1,8 @@
-from beivymate.agent.tester.agent import TesterAgent
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.runtime import Runtime
-from beivymate.runtime.workflow import Workflow
+from breezepal.agent.tester.agent import TesterAgent
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.runtime import Runtime
+from breezepal.runtime.workflow import Workflow
 
 
 class FakeRuntime:

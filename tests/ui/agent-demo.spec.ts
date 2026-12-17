@@ -127,7 +127,7 @@ test("workspace keeps header and composer stationary with long task lists and co
 }) => {
   await enter(page);
   await page.evaluate(() => {
-    const key = "beivymate-agent-design-demo-v1";
+    const key = "breezepal-agent-design-demo-v1";
     const data = JSON.parse(localStorage.getItem(key)!);
     const source = data.tasks[0];
     data.tasks = Array.from({ length: 25 }, (_, i) => ({

@@ -1,9 +1,9 @@
 """Deterministic M04 browser model fixture. Never imported by product code."""
 import json
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMResponse
-from beivymate.model.artifact.requirement_understanding import UnderstandingData
-from beivymate.model.artifact.test_analysis import AnalysisData
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMResponse
+from breezepal.model.artifact.requirement_understanding import UnderstandingData
+from breezepal.model.artifact.test_analysis import AnalysisData
 
 
 class Provider:
@@ -27,7 +27,7 @@ def install():
         result.configuration_binding = dict(provider='ollama', base_url='http://offline.invalid', timeout=1)
         return result
 
-    import beivymate.application.app as app
-    import beivymate.application.run_inputs as inputs
+    import breezepal.application.app as app
+    import breezepal.application.run_inputs as inputs
     app.create_gateway = gateway
     inputs.create_gateway = gateway

@@ -1,8 +1,8 @@
 import pytest
-from beivymate.integration.contracts import (AssetReference, ExecutionRequest, ExecutionTarget,
+from breezepal.integration.contracts import (AssetReference, ExecutionRequest, ExecutionTarget,
     ExecutionResult, RetryPolicy, TestCaseAsset as CaseAsset, validate_execution_result)
-from beivymate.model.entity.test_case import TestCase as Case
-from beivymate.runtime.memory import EvidenceReference
+from breezepal.model.entity.test_case import TestCase as Case
+from breezepal.runtime.memory import EvidenceReference
 
 
 def reference(kind="test_case"):

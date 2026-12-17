@@ -6,9 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
-from beivymate.application.web import create_app
-from beivymate.portal.service import PortalService
-from beivymate.identity.service import IdentityError
+from breezepal.application.web import create_app
+from breezepal.portal.service import PortalService
+from breezepal.identity.service import IdentityError
 
 ROOT = Path(__file__).resolve().parents[2] / 'resources/configuration/workflow'
 
@@ -117,7 +117,7 @@ def test_reject_invalid_uploads_and_cross_task_access(portal):
 
 def test_file_journal_recovers_after_write_failure(portal, monkeypatch):
     c, service, owner = portal
-    import beivymate.portal.service as module
+    import breezepal.portal.service as module
     original=module.os.replace
     def fail(*args): raise OSError('simulated disk failure')
     monkeypatch.setattr(module.os,'replace',fail)

@@ -142,7 +142,7 @@ export async function saveModelLibrary(doc: Catalog) {
       }),
     }),
   });
-  window.dispatchEvent(new Event("beivymate-models-changed"));
+  window.dispatchEvent(new Event("breezepal-models-changed"));
   return withLifecycle(saved);
 }
 

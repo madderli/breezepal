@@ -157,7 +157,7 @@ test("production shell uses server data, not demo storage; completed tasks remai
   board.tasks.forEach((task) => { task.closedAt = "2026-11-28T00:00:00Z"; });
   await page.addInitScript(() =>
     localStorage.setItem(
-      "beivymate-agent-design-demo-v1",
+      "breezepal-agent-design-demo-v1",
       JSON.stringify({ tasks: [{ name: "不能显示的模拟任务" }] }),
     ),
   );

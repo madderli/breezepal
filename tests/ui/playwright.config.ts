@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig } from "../../src/frontend/node_modules/@playwright/test";
-const realAPI = process.env.BEIVYMATE_REAL_API === "1";
+const realAPI = process.env.BREEZEPAL_REAL_API === "1";
 const root = path.resolve(__dirname, "../..");
 const python = path.join(
   root,
@@ -11,12 +11,12 @@ export default defineConfig({
   testDir: ".",
   outputDir: "./test-results",
   testMatch:
-    process.env.BEIVYMATE_CONVERSATION_PREVIEW === "1"
+    process.env.BREEZEPAL_CONVERSATION_PREVIEW === "1"
       ? "conversation-preview.spec.ts"
-      : process.env.BEIVYMATE_UI_MODEL_FIXTURE === "1"
+      : process.env.BREEZEPAL_UI_MODEL_FIXTURE === "1"
         ? "runs.spec.ts"
         : realAPI
-          ? process.env.BEIVYMATE_WORKBENCH_UI === "1"
+          ? process.env.BREEZEPAL_WORKBENCH_UI === "1"
             ? "workbench-real.spec.ts"
             : "agent-app-real.spec.ts"
           : "agent-app.spec.ts",
@@ -44,7 +44,7 @@ export default defineConfig({
       command: "npm run dev -- --port 4173 --strictPort",
       cwd: path.resolve(__dirname, "../../src/frontend"),
       url: "http://127.0.0.1:4173",
-      env: realAPI ? { BEIVYMATE_API_TARGET: "http://127.0.0.1:8001" } : {},
+      env: realAPI ? { BREEZEPAL_API_TARGET: "http://127.0.0.1:8001" } : {},
       reuseExistingServer: realAPI ? false : !process.env.CI,
     },
   ],

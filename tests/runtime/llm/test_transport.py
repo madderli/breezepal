@@ -1,4 +1,4 @@
-from beivymate.runtime.llm.models import (
+from breezepal.runtime.llm.models import (
     LLMConnectionConfig,
 )
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.knowledge.loaders.markdown import MarkdownKnowledgeLoader
+from breezepal.knowledge.loaders.markdown import MarkdownKnowledgeLoader
 
 
 def test_load_markdown_knowledge(tmp_path: Path):

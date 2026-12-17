@@ -1,4 +1,4 @@
-# BeIvyMate UI · Agent 工作空间
+# BreezePal UI · Agent 工作空间
 
 默认入口已按确认的 Agent Demo 设计迁入正式应用，使用真实账户和 M04 API。详见 [新版实现与能力边界](../../docs/ui-agent-production.md)。
 
@@ -12,10 +12,10 @@ M02 已接通本地账户 API：初始化、登录/退出、修改名称/密码�
 
 ```sh
 .venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/python -m beivymate.application.web
+.venv/bin/python -m breezepal.application.web
 ```
 
-首次启动在终端显示一次初始化码，在页面中创建账户并保存恢复码。默认数据目录为 `~/.beivymate`，可以通过 `--data-dir` 指定。Windows 使用 `.venv\Scripts\python.exe`。数据目录不要放入 Git 仓库。
+首次启动在终端显示一次初始化码，在页面中创建账户并保存恢复码。新安装默认数据目录为 `~/.breezepal`，已有安装沿用 `~/.beivymate`，可以通过 `--data-dir` 指定。Windows 使用 `.venv\Scripts\python.exe`。数据目录不要放入 Git 仓库。
 
 另开终端启动前端：
 
@@ -24,7 +24,7 @@ npm ci --prefix src/frontend
 npm run dev --prefix src/frontend
 ```
 
-打开 http://127.0.0.1:5173/ 。默认将 `/api` 转发到 `http://127.0.0.1:8000`，可通过开发进程的 `BEIVYMATE_API_TARGET` 更改目标。正式部署使用同源 API。设置目标地址本身不会创建后端服务。
+打开 http://127.0.0.1:5173/ 。默认将 `/api` 转发到 `http://127.0.0.1:8000`，可通过开发进程的 `BREEZEPAL_API_TARGET` 更改目标。正式部署使用同源 API。设置目标地址本身不会创建后端服务。
 
 ## 已建立的边界
 
@@ -54,15 +54,15 @@ Windows PowerShell：设置 `$env:PLAYWRIGHT_CHANNEL = 'chrome'` 后运行 `npm 
 
 测试数据和接口替身只在 `tests/ui`。浏览器测试证明前端接口行为，不等同于真实后端联调。已有真实 HTTP→账户／工作区／任务服务→SQLite 浏览器验收；M04 已增加真实 Worker／Runtime 的离线浏览器联调，仅模型使用测试替身。
 
-Playwright 配置位于 `tests/ui/playwright.config.ts`，仅用于 BeIvyMate 自身 UI 测试，不属于客户自动化 Skill。测试结果输出至 `tests/ui/test-results/`（不提交）；测试服务工作目录显式指向 `src/frontend`。
+Playwright 配置位于 `tests/ui/playwright.config.ts`，仅用于 BreezePal 自身 UI 测试，不属于客户自动化 Skill。测试结果输出至 `tests/ui/test-results/`（不提交）；测试服务工作目录显式指向 `src/frontend`。
 
 M02／M03 真实服务浏览器验收（专用临时数据库，不使用个人账户）：
 
 ```sh
-BEIVYMATE_REAL_API=1 PLAYWRIGHT_CHANNEL=chrome npm test --prefix src/frontend
+BREEZEPAL_REAL_API=1 PLAYWRIGHT_CHANNEL=chrome npm test --prefix src/frontend
 ```
 
-Windows PowerShell：设置 `$env:BEIVYMATE_REAL_API = '1'` 及 `$env:PLAYWRIGHT_CHANNEL = 'chrome'` 后运行同一 npm 命令。测试启动 8001/4173 端口的隔离服务，结束后清理数据库；关闭认证流程 trace，避免记录恢复码。默认 `npm test` 仍运行可控接口的 UI 契约回归。
+Windows PowerShell：设置 `$env:BREEZEPAL_REAL_API = '1'` 及 `$env:PLAYWRIGHT_CHANNEL = 'chrome'` 后运行同一 npm 命令。测试启动 8001/4173 端口的隔离服务，结束后清理数据库；关闭认证流程 trace，避免记录恢复码。默认 `npm test` 仍运行可控接口的 UI 契约回归。
 
 会话 8 小时有效，HttpOnly/SameSite Cookie；密码使用 Argon2，恢复码与会话令牌仅保存哈希。系统凭据库不可用时拒绝保存，不回退到明文。试用版当前无期限、授权全部功能，实际入口仅开放已实现能力；支付、商业许可证签发和企业 SSO 不在 M02。
 
@@ -103,7 +103,7 @@ M03 保存门户任务配置；M04 从“准备新运行”入口冻结 Runtime 
 M04 离线全链路浏览器验收（测试专用模型替身，不读取真实模型）：
 
 ```sh
-BEIVYMATE_UI_MODEL_FIXTURE=1 BEIVYMATE_REAL_API=1 PLAYWRIGHT_CHANNEL=chrome npm test --prefix src/frontend
+BREEZEPAL_UI_MODEL_FIXTURE=1 BREEZEPAL_REAL_API=1 PLAYWRIGHT_CHANNEL=chrome npm test --prefix src/frontend
 ```
 
 Windows PowerShell 先设置同名环境变量再运行 npm；Windows 实机验收尚未完成。本轮按用户要求仅完成离线验收，没有验证真实模型输出质量。
@@ -121,7 +121,7 @@ Windows PowerShell 先设置同名环境变量再运行 npm；Windows 实机验�
 自由文本仅识别示例范围内的创建意图，不代表真实 AI 理解。附件仅展示文件名。
 账户、企业连接、配置资源编辑、真实执行与模型路由待 UI 确认后对接。
 
-浏览器测试：`BEIVYMATE_CONVERSATION_PREVIEW=1 PLAYWRIGHT_CHANNEL=chrome npm run test`。
+浏览器测试：`BREEZEPAL_CONVERSATION_PREVIEW=1 PLAYWRIGHT_CHANNEL=chrome npm run test`。
 
 ### 实际工作页面的对话布局
 
@@ -161,7 +161,7 @@ Windows PowerShell 先设置同名环境变量再运行 npm；Windows 实机验�
 
 功能包括技能搜索、角色与状态筛选、个人副本、四步编辑、技能包导入、结构校验、启停和引用检查；
 模型厂商管理、平台导入、模型增删改、能力校准、默认档位、主备顺序、故障转移配置、预算提醒。
-技能、引用状态、模型与预算保存在当前浏览器的 `beivymate.ui.v1.*` 本地存储中，刷新和切页保留。
+技能、引用状态、模型与预算保存在当前浏览器的 `breezepal.ui.v1.*` 本地存储中，刷新和切页保留。
 此阶段使用示例技能与厂商数据；连接检测、目录同步、故障转移运行和成本用量为模拟，
 不会调用真实模型或写入后端配置。密钥输入不进入本地存储。正式任务运行仍使用原后端配置。
 当前本地配置按浏览器保存，尚未实现账户间配置隔离与跨设备同步。
@@ -196,7 +196,7 @@ npm run build
 保存、启用和模拟运行前校验发布状态、前序输入、输出命名以及模型配置。
 工作流与模型配置使用同一份前端模型库，模型停用或删除会使对应工作流不可运行。
 
-工作流配置存于 `beivymate.ui.v1.workflow-library`，自动迁移原 `workflows` 本地记录，
+工作流配置存于 `breezepal.ui.v1.workflow-library`，自动迁移原 `workflows` 本地记录，
 保留技能引用及任务状态，不改写原缓存；切页和刷新后保留编辑结果及启停状态。
 停用弹窗采用统一的白色面板、绿色操作按钮、带状态的任务列表和留白，支持手机。
 “模拟运行”明确标注为演练，支持人工确认、驳回重跑及自动继续。
@@ -252,7 +252,7 @@ npm run build
 无未完成任务时可修改标识。服务事务同步任务配置和默认引用，文件变更通过写入日志恢复，已有运行快照保持原值。
 厂商新增／编辑与工作区共用 `RequiredMark.tsx`，字段名后显示同色星号。
 
-验证：`pytest tests/portal/test_planning.py tests/scheduling`；前端目录下执行 `npx playwright test --config ../../tests/ui/workspace-ui.config.ts`。正式接口联调沿用 `BEIVYMATE_REAL_API=1 PLAYWRIGHT_CHANNEL=chrome npm test`。
+验证：`pytest tests/portal/test_planning.py tests/scheduling`；前端目录下执行 `npx playwright test --config ../../tests/ui/workspace-ui.config.ts`。正式接口联调沿用 `BREEZEPAL_REAL_API=1 PLAYWRIGHT_CHANNEL=chrome npm test`。
 
 
 正式工作区卡片与 Demo 共用 `WorkspaceCard.tsx`：显示简称与名称、单行描述、产品／项目、知识目录、默认标记，以及未完成的独立／关联任务数。
@@ -261,7 +261,7 @@ npm run build
 
 ### 技能包目录与真实技能中心（2026-10-17）
 
-技能中心从 `/api/v1/skill-center` 扫描真实文件，不再加载前端 seedSkills 或 localStorage 技能缓存。内置包位于 `src/beivymate/builtin/skills/`；默认不再附带五个旧版内置包；新技能经实际测试并由用户明确指定后，才转为只读内置包随产品版本发布。自定义包位于用户数据目录 `~/.beivymate/skills/`（可通过 `BEIVYMATE_DATA_DIR` 或 `BEIVYMATE_SKILLS_DIR` 覆盖）。独立测试应用使用隔离数据目录。
+技能中心从 `/api/v1/skill-center` 扫描真实文件，不再加载前端 seedSkills 或 localStorage 技能缓存。内置包位于 `src/breezepal/builtin/skills/`；默认不再附带五个旧版内置包；新技能经实际测试并由用户明确指定后，才转为只读内置包随产品版本发布。自定义包位于用户数据目录下的 `skills/`（可通过 `BREEZEPAL_DATA_DIR` 或 `BREEZEPAL_SKILLS_DIR` 覆盖）。独立测试应用使用隔离数据目录。
 
 新建、复制和导入通过后端保存 SKILL.md 与完整资源，保留二进制文件及原始目录名称。复制外部包到目录后，聚焦页面或等待约 10 秒即可重新发现；无效包和重复标识显示错误。内置包只读，自定义包保存检查文件修订冲突。已有浏览器演示技能不会自动转成真实包。模型库和工作流本地配置的后端接入仍是独立工作项。
 

@@ -2,7 +2,7 @@ import sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path.cwd()))
 from fastapi.testclient import TestClient
-from beivymate.application.web import create_app
+from breezepal.application.web import create_app
 from tests.configuration.test_skill_authoring import Vault,model,draft
 root=Path(tempfile.mkdtemp(prefix='workflow-acceptance-'))
 app=create_app(root,'workflow-test',vault=Vault(),worker_enabled=False,origins=['http://127.0.0.1:4175','http://127.0.0.1:8002'])

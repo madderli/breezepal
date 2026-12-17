@@ -4,13 +4,13 @@ This is a source-environment validation entry, not the customer task launcher.
 """
 import json
 from pathlib import Path
-from beivymate.application.composition import create_tester_agent, PROJECT_ROOT
-from beivymate.assets.cases import CaseStore
-from beivymate.execution.service import ExecutionService
-from beivymate.model.artifact.test_design import ProductCatalog
-from beivymate.model.artifact.test_execution import StepObservation
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.checkpoint import Checkpoint
+from breezepal.application.composition import create_tester_agent, PROJECT_ROOT
+from breezepal.assets.cases import CaseStore
+from breezepal.execution.service import ExecutionService
+from breezepal.model.artifact.test_design import ProductCatalog
+from breezepal.model.artifact.test_execution import StepObservation
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.checkpoint import Checkpoint
 
 
 def validate_mvp(requirement, output, gateway, model, *, rounds=3, catalog=None):
@@ -99,9 +99,9 @@ def validate_mvp(requirement, output, gateway, model, *, rounds=3, catalog=None)
 
 def main(argv=None):
     import argparse
-    from beivymate.application.app import create_gateway, MODEL_PATH
-    from beivymate.configuration.loader import load_model_definition
-    from beivymate.model.entity.requirement import Requirement
+    from breezepal.application.app import create_gateway, MODEL_PATH
+    from breezepal.configuration.loader import load_model_definition
+    from breezepal.model.entity.requirement import Requirement
 
     parser = argparse.ArgumentParser(description="Five-stage validation with simulated execution.")
     parser.add_argument("--model-config", type=Path, default=MODEL_PATH)

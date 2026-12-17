@@ -2,10 +2,10 @@ import json
 from urllib.error import HTTPError
 import pytest
 from fastapi.testclient import TestClient
-from beivymate.application.web import create_app
-from beivymate.models.catalog import ModelCatalog
-from beivymate.models.runtime import FrozenGateway
-from beivymate.runtime.llm.models import ChatMessage, LLMRequest, LLMResponse
+from breezepal.application.web import create_app
+from breezepal.models.catalog import ModelCatalog
+from breezepal.models.runtime import FrozenGateway
+from breezepal.runtime.llm.models import ChatMessage, LLMRequest, LLMResponse
 
 
 class Vault:
@@ -78,7 +78,7 @@ def test_bad_protocol_urls_defaults_and_capabilities(tmp_path):
 
 def test_real_discovery_mapping_does_not_synthesize_offline_models(tmp_path,monkeypatch):
     cat=ModelCatalog(tmp_path,Vault());saved=cat.save('owner',document(cat))
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',lambda self,url,headers:{'data':[{'id':'new-model'}]})
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',lambda self,url,headers:{'data':[{'id':'new-model'}]})
     assert cat.discover('owner','local')['models']==['new-model']
     assert len(cat.view('owner')['models'])==2
     assert all(m['enabled'] for m in cat.view('owner')['models'])
@@ -111,7 +111,7 @@ def test_snapshot_rebuild_does_not_consult_new_default(tmp_path,monkeypatch):
     cat=ModelCatalog(tmp_path,Vault());saved=cat.save('owner',document(cat))
     gateway,_=cat.gateway('owner');binding=gateway.configuration_binding
     saved['defaults']['general']='b';cat.save('owner',clean(saved))
-    from beivymate.application.app import create_gateway
+    from breezepal.application.app import create_gateway
     restored=create_gateway(**binding)
     assert restored.snapshot['candidates'][0]['id']=='a'
 
@@ -187,8 +187,8 @@ def test_provider_transport_failover_and_retry_budget(tmp_path,monkeypatch,statu
             error=HTTPError(url,status,'transient',{},None)
             raise RuntimeError('request failed') from error
         return {'model':'provider-b','choices':[{'finish_reason':'stop','message':{'content':'ok'}}]}
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.post_json',transport)
-    monkeypatch.setattr('beivymate.models.runtime.time.sleep',lambda _:None)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.post_json',transport)
+    monkeypatch.setattr('breezepal.models.runtime.time.sleep',lambda _:None)
     gateway,_=cat.gateway('owner')
     assert gateway.chat(request()).model=='provider-b'
     assert seen==['provider-a','provider-a','provider-b']
@@ -218,7 +218,7 @@ def test_original_ui_fields_persist_and_draft_discovery_does_not_save(api,monkey
     def discover(self,url,headers):
         assert headers['Authorization']=='Bearer temporary-secret'
         return {'data':[{'id':'discovered'}]}
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',discover)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',discover)
     result=client.post('/api/v1/models/connection/discover',json={'service':dict(id='draft',name='草稿连接',
         endpoint='http://localhost:9999/v1',protocol='openai_compatible',auth='key'), 'secret':'temporary-secret'})
     assert result.status_code==200,result.text
@@ -249,7 +249,7 @@ def test_cost_respects_price_unit_actual_model_and_unknown_usage(tmp_path,monkey
     cat=ModelCatalog(tmp_path,Vault());doc=document(cat)
     doc['models'][0].update(inputPrice=2,outputPrice=4,priceUnit=1000)
     cat.save('owner',doc)
-    from beivymate.runtime.llm.models import LLMUsage
+    from breezepal.runtime.llm.models import LLMUsage
     class Provider:
         def chat(self,req):return LLMResponse(model='actual-build-name',content='ok',usage=LLMUsage(input_tokens=1000,output_tokens=500))
     monkeypatch.setattr(FrozenGateway,'_provider',lambda self,c:Provider())
@@ -278,7 +278,7 @@ def test_skill_replacement_preserves_body_and_replaces_quoted_metadata(api):
     result=client.post('/api/v1/models/replace',json={'source':'a','target':'b','revision':plan['revision'],'selected':['skill:replace_skill']})
     assert result.status_code==200,result.text
     assert result.json()['applied']==['skill:replace_skill']
-    from beivymate.markdown.metadata import read_markdown
+    from breezepal.markdown.metadata import read_markdown
     entry,_=center._entry('replace_skill')
     metadata,body=read_markdown(entry)
     assert metadata['model']=='b'
@@ -294,15 +294,15 @@ def test_discovery_has_bounded_timeout_and_keeps_full_directory(api,monkeypatch)
         assert url=='https://api.openai.com/v1/models'
         assert headers['Authorization']=='Bearer fixture-secret'
         return {'data':[{'id':f'model-{i}'} for i in range(127)]}
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',get)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',get)
     result=client.post('/api/v1/models/connection/discover',json={'service':dict(id='openai',name='OpenAI',endpoint='https://api.openai.com/v1',auth='key',protocol='openai_compatible'),'secret':'fixture-secret'})
     assert result.status_code==200,result.text
     assert len(result.json()['models'])==127
 
 
 def test_transport_uses_system_proxy_and_reports_timeout(monkeypatch):
-    from beivymate.runtime.llm.transport import HTTPTransport
-    from beivymate.runtime.llm.models import LLMConnectionConfig
+    from breezepal.runtime.llm.transport import HTTPTransport
+    from breezepal.runtime.llm.models import LLMConnectionConfig
     from urllib import request as urllib_request
     monkeypatch.setattr(urllib_request,'getproxies',lambda:{'https':'http://127.0.0.1:9999'})
     transport=HTTPTransport(LLMConnectionConfig(base_url='https://api.openai.com/v1',timeout=30))
@@ -317,8 +317,8 @@ def test_transport_uses_system_proxy_and_reports_timeout(monkeypatch):
 def test_transport_loads_trusted_ca_and_explains_certificate_failure(monkeypatch):
     import ssl
     from urllib.error import URLError
-    from beivymate.runtime.llm.transport import HTTPTransport
-    from beivymate.runtime.llm.models import LLMConnectionConfig
+    from breezepal.runtime.llm.transport import HTTPTransport
+    from breezepal.runtime.llm.models import LLMConnectionConfig
     from urllib.request import HTTPSHandler
     transport=HTTPTransport(LLMConnectionConfig(base_url='https://api.openai.com/v1'))
     handler=next(h for h in transport._opener.handlers if isinstance(h,HTTPSHandler))
@@ -333,8 +333,8 @@ def test_transport_loads_trusted_ca_and_explains_certificate_failure(monkeypatch
 
 @pytest.mark.parametrize('status,phrase',[(400,'连接信息'),(401,'API Key'),(403,'权限'),(404,'Base URL'),(407,'代理'),(408,'超时'),(429,'额度'),(503,'暂时不可用'),(418,'未能提供')])
 def test_directory_http_errors_are_readable_and_do_not_echo_response(monkeypatch,status,phrase):
-    from beivymate.runtime.llm.transport import HTTPTransport
-    from beivymate.runtime.llm.models import LLMConnectionConfig
+    from breezepal.runtime.llm.transport import HTTPTransport
+    from breezepal.runtime.llm.models import LLMConnectionConfig
     from io import BytesIO
     transport=HTTPTransport(LLMConnectionConfig(base_url='https://example.com/v1'))
     def failure(*args,**kwargs):
@@ -349,7 +349,7 @@ def test_directory_http_errors_are_readable_and_do_not_echo_response(monkeypatch
 @pytest.mark.parametrize('payload',[[],{}, {'data':None}])
 def test_unrecognized_directory_has_readable_error(api,monkeypatch,payload):
     client,_,_=api
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',lambda *args,**kwargs:payload)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',lambda *args,**kwargs:payload)
     response=client.post('/api/v1/models/connection/discover',json={'service':dict(id='test',name='test',endpoint='https://example.com/v1',auth='none',protocol='openai_compatible')})
     assert response.status_code==422
     assert '目录' in response.json()['message']
@@ -385,7 +385,7 @@ def test_explicit_blank_or_new_discovery_key_never_falls_back(api,monkeypatch):
         seen.append(headers['Authorization'])
         if headers['Authorization']=='Bearer changed-invalid':raise RuntimeError('API Key 无效')
         return {'data':[{'id':'a'}]}
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.get_json',get)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.get_json',get)
     assert client.post('/api/v1/models/connection/discover',json={'service':service,'secret':''}).status_code==422
     assert seen==[]
     assert client.post('/api/v1/models/connection/discover',json={'service':service,'secret':'changed-invalid'}).status_code==422
@@ -400,7 +400,7 @@ def test_real_gateway_probe_keeps_safe_failure_reason(api,monkeypatch,status,phr
     def post(*args,**kwargs):
         try:raise HTTPError('https://example.test',status,'private-secret',{},None)
         except HTTPError as error:raise RuntimeError('private-secret body') from error
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.post_json',post)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.post_json',post)
     response=client.post('/api/v1/models/a/test')
     assert response.status_code==422
     assert phrase in response.json()['message']
@@ -413,7 +413,7 @@ def test_probe_omits_temperature_and_reports_output_limit(api,monkeypatch):
         assert 'temperature' not in payload
         assert payload['max_completion_tokens']==1024
         return {'model':'reasoning-model','choices':[{'finish_reason':'length','message':{'content':''}}]}
-    monkeypatch.setattr('beivymate.runtime.llm.transport.HTTPTransport.post_json',post)
+    monkeypatch.setattr('breezepal.runtime.llm.transport.HTTPTransport.post_json',post)
     result=client.post('/api/v1/models/a/test')
     assert result.status_code==422
     assert '输出上限' in result.json()['message']

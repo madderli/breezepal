@@ -1,11 +1,11 @@
 from pathlib import Path
 import pytest
-from beivymate.configuration.library import ConfigurationLibrary
-from beivymate.configuration.skill_package import SkillCatalog, load_skill
-from beivymate.configuration.loader import load_workflow_definition
-from beivymate.runtime.configured_skill import ConfiguredSkill
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.skill import Skill
+from breezepal.configuration.library import ConfigurationLibrary
+from breezepal.configuration.skill_package import SkillCatalog, load_skill
+from breezepal.configuration.loader import load_workflow_definition
+from breezepal.runtime.configured_skill import ConfiguredSkill
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.skill import Skill
 
 ROOT = Path(__file__).resolve().parents[1] / 'fixtures/legacy-resources'
 
@@ -57,8 +57,8 @@ def test_supported_strategy_inheritance_and_rejection():
 
 
 def test_custom_skill_model_binding_and_no_fallback(tmp_path):
-    from beivymate.application.composition import create_tester_agent
-    from beivymate.runtime.llm.gateway import LLMGateway
+    from breezepal.application.composition import create_tester_agent
+    from breezepal.runtime.llm.gateway import LLMGateway
     library=ConfigurationLibrary(ROOT,tmp_path)
     entry=next(e for e in library.list('skills') if e['id']=='requirement_understand')
     content=entry['content'].replace('id: requirement_understand','id: my_understanding').replace('model: null','model: special_model')
@@ -79,10 +79,10 @@ def test_custom_skill_model_binding_and_no_fallback(tmp_path):
 
 
 def test_checkpoint_freezes_instructions_without_mutating_new_runs(tmp_path):
-    from beivymate.runtime.runtime import Runtime
-    from beivymate.runtime.skill_registry import SkillRegistry
-    from beivymate.runtime.workflow import Workflow
-    from beivymate.configuration.models import WorkflowDefinition, WorkflowStepDefinition
+    from breezepal.runtime.runtime import Runtime
+    from breezepal.runtime.skill_registry import SkillRegistry
+    from breezepal.runtime.workflow import Workflow
+    from breezepal.configuration.models import WorkflowDefinition, WorkflowStepDefinition
     class Recorded(Observe):
         def can_auto_authorize(self): return True
         def review_subject(self, context): return context.get('result')

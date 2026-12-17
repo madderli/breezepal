@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 from openpyxl import load_workbook
-from beivymate.application.composition import create_tester_agent
-from beivymate.assets.cases import CaseStore
-from beivymate.model.artifact.test_design import ProductCatalog, DesignArtifact
-from beivymate.model.artifact.requirement_understanding import UnderstandingData
-from beivymate.model.artifact.test_analysis import AnalysisData
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMResponse
+from breezepal.application.composition import create_tester_agent
+from breezepal.assets.cases import CaseStore
+from breezepal.model.artifact.test_design import ProductCatalog, DesignArtifact
+from breezepal.model.artifact.requirement_understanding import UnderstandingData
+from breezepal.model.artifact.test_analysis import AnalysisData
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMResponse
 
 ROOT=Path(__file__).resolve().parents[2]
 
@@ -67,8 +67,8 @@ def test_three_stage_pipeline(tmp_path,bad,overlap):
     assert state.index==2 and state.status=='waiting_review' and provider.calls==3
     artifact=AgentContext.restore(state.context).get('test_design_artifact')
     assert isinstance(artifact,DesignArtifact)
-    from beivymate.documents.runtime import store_for, owner_for
-    from beivymate.documents.models import DocumentRef
+    from breezepal.documents.runtime import store_for, owner_for
+    from breezepal.documents.models import DocumentRef
     restored_context=AgentContext.restore(state.context)
     refs=restored_context.get('document_outputs')['design']
     assert set(refs)=={'test_design','test_design_data','test_cases'}
@@ -93,7 +93,7 @@ def test_three_stage_pipeline(tmp_path,bad,overlap):
     assert state.status=='completed' and provider.calls==3
     assert state.accepted_artifact('design','test_design').id==artifact.id
     assert store.latest(artifact.case_revisions[0].id).review_status=='accepted'
-    from beivymate.execution.service import ExecutionService
+    from breezepal.execution.service import ExecutionService
     execution=ExecutionService(tmp_path/'execution','T')
     plan=execution.from_design(artifact,store,environment='functional',versions={'p':'1'},executor='human')
     assert plan.items[0].case.requirement_refs[0].requirement_id=='R'
@@ -103,7 +103,7 @@ def test_three_stage_pipeline(tmp_path,bad,overlap):
 @pytest.mark.parametrize('action,target',[('reuse','1'),('revise','2')])
 def test_existing_case_pipeline(tmp_path,action,target):
     from types import SimpleNamespace
-    from beivymate.model.artifact.test_design import CaseProposal, CaseContent
+    from breezepal.model.artifact.test_design import CaseProposal, CaseContent
     catalog=ProductCatalog(products={'p':'Func01'},functions=[{'id':'pay','product_id':'p','name':'支付'}])
     store=CaseStore(tmp_path/'assets.db',catalog)
     initial=CaseProposal(title='支付',description='验证状态',preconditions='订单存在',priority='P1',
@@ -157,9 +157,9 @@ def test_existing_case_pipeline(tmp_path,action,target):
 
 @pytest.mark.parametrize('project',[None,'hospital-a'])
 def test_accepted_cases_archive_by_actual_product_and_function(tmp_path,project):
-    from beivymate.documents.runtime import store_for,owner_for
-    from beivymate.documents.models import DocumentRef
-    from beivymate.documents.service import segment
+    from breezepal.documents.runtime import store_for,owner_for
+    from breezepal.documents.models import DocumentRef
+    from breezepal.documents.service import segment
     catalog=ProductCatalog(products={'p':'Func01','p2':'Func02'},functions=[
         {'id':'billing','product_id':'p','name':'收费'},
         {'id':'pay','product_id':'p','name':'支付','parent_id':'billing'},

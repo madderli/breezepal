@@ -1,8 +1,8 @@
-from beivymate.knowledge.models import (
+from breezepal.knowledge.models import (
     KnowledgeDocument,
     KnowledgeRequirement,
 )
-from beivymate.runtime.context import AgentContext
+from breezepal.runtime.context import AgentContext
 
 
 def test_context_stores_knowledge():

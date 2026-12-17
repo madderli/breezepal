@@ -5,8 +5,8 @@ import sqlite3
 from fastapi.testclient import TestClient
 import pytest
 
-from beivymate.application.web import create_app, COOKIE
-from beivymate.identity.service import IdentityService, IdentityError
+from breezepal.application.web import create_app, COOKIE, LEGACY_COOKIE
+from breezepal.identity.service import IdentityService, IdentityError
 
 PASSWORD = 'Test-password-long-123!'
 ORIGIN = {'origin': 'http://127.0.0.1:5173'}
@@ -179,7 +179,7 @@ def test_credential_adapter_receives_stable_identity_without_echo(tmp_path):
 
 
 def test_no_plaintext_keyring_fallback(monkeypatch):
-    from beivymate.identity.credentials import CredentialVault
+    from breezepal.identity.credentials import CredentialVault
     monkeypatch.setattr('keyring.get_keyring',lambda:object())
     with pytest.raises(IdentityError) as e:
         CredentialVault().save('user','company','secret')
@@ -197,7 +197,7 @@ def test_name_change_preserves_identity_and_entitlement(portal):
 
 
 def test_entitlement_cannot_grant_unimplemented_features_and_can_expire():
-    from beivymate.identity.access import AccessPolicy
+    from breezepal.identity.access import AccessPolicy
     assert 'task.execute' in AccessPolicy().capabilities(0)
     assert AccessPolicy(expires_at=100).capabilities(100)==['account.manage']
     limited=AccessPolicy(features=frozenset({'workbench.read'}))
@@ -223,7 +223,7 @@ def test_new_password_policy_rejects_weak_passwords(tmp_path, password):
     ('absent', 200), ('success', 200), ('delete_failure', 503), ('read_failure', 503),
 ])
 def test_credential_delete_reports_actual_outcome(tmp_path, monkeypatch, mode, expected_status):
-    from beivymate.identity.credentials import CredentialVault
+    from breezepal.identity.credentials import CredentialVault
     from keyring.errors import PasswordDeleteError
 
     class Backend:
@@ -269,3 +269,42 @@ def test_logout_audit_is_bound_to_authenticated_identity(portal):
         events = db.execute("SELECT actor FROM audit WHERE action='session.logout'").fetchall()
         assert events == [(uid,)]
         assert db.execute('SELECT count(*) FROM session').fetchone()[0] == 0
+
+
+def test_existing_cookie_still_authorizes_and_logs_out(portal):
+    client, app, _ = portal
+    initialize(client)
+    csrf = login(client)
+    token = client.cookies.get(COOKIE)
+    client.cookies.clear()
+    client.cookies.set(LEGACY_COOKIE, token, domain='127.0.0.1', path='/api')
+    assert client.get('/api/v1/session').json()['authenticated']
+    assert client.get('/api/v1/workbench').status_code == 200
+    assert client.delete('/api/v1/session', headers=csrf).status_code == 200
+    assert not app.state.identity.session(token)['authenticated']
+    assert LEGACY_COOKIE not in client.cookies
+
+
+def test_existing_keyring_entries_are_read_and_deleted(monkeypatch):
+    from breezepal.identity.credentials import CredentialVault
+
+    class Backend:
+        entries = {('BeIvyMate', 'owner:service'): 'old-value'}
+
+        def get_password(self, service, account):
+            return self.entries.get((service, account))
+
+        def set_password(self, service, account, secret):
+            self.entries[service, account] = secret
+
+        def delete_password(self, service, account):
+            del self.entries[service, account]
+
+    backend = Backend()
+    monkeypatch.setattr(CredentialVault, '_backend', lambda self: backend)
+    vault = CredentialVault()
+    assert vault.get('owner', 'service') == 'old-value'
+    vault.save('owner', 'service', 'new-value')
+    assert vault.get('owner', 'service') == 'new-value'
+    vault.delete('owner', 'service')
+    assert not backend.entries

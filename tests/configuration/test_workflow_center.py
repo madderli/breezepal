@@ -33,7 +33,7 @@ def test_persistence_enable_pause_and_conflict(api):
     enabled=c.post(f'/api/v1/workflow-center/{identity}/actions',json={'action':'enable','revision':item['revision']})
     assert enabled.status_code==200,enabled.text
     assert enabled.json()['state']=='published',enabled.text
-    from beivymate.configuration.loader import load_workflow_definition
+    from breezepal.configuration.loader import load_workflow_definition
     flow=load_workflow_definition(projection)
     assert flow.input_requirements==''
     assert flow.resolved_steps()[0].output_requirements==''
@@ -54,7 +54,7 @@ def test_automatic_previous_step_and_strategy_validation(api):
     checked=c.post(f'/api/v1/workflow-center/{identity}/actions',json={'action':'validate','revision':item['revision']}).json()
     assert checked['state']=='validated',checked
     assert checked['steps'][1]['inputs']==['task']
-    from beivymate.configuration.loader import load_workflow_definition
+    from breezepal.configuration.loader import load_workflow_definition
     steps=load_workflow_definition(app.state.workflow_center.path(identity)).resolved_steps()
     assert steps[0].previous_step is None
     assert steps[1].previous_step == 'first'
@@ -129,7 +129,7 @@ def test_reject_task_specific_requirements_and_preserve_legacy(api):
     value=definition()
     item=c.post('/api/v1/workflow-center',json={'definition':value}).json()
     service=app.state.workflow_center
-    from beivymate.workflows.service import Definition
+    from breezepal.workflows.service import Definition
     old=definition();old['inputRequirements']='旧输入说明';old['steps'][0]['outputRequirements']='旧输出说明'
     path=service.path(item['id']);raw=service.markdown(item['id'],Definition.model_validate(old)).encode();path.write_bytes(raw)
     legacy=c.get('/api/v1/workflow-center').json()['items'][0]
@@ -169,7 +169,7 @@ def test_step_supplement_round_trips_into_execution_definition(api):
     assert response.status_code == 200, response.text
     item = response.json()
     assert item['steps'][0]['supplement'] == note
-    from beivymate.configuration.loader import load_workflow_definition
+    from breezepal.configuration.loader import load_workflow_definition
     flow = load_workflow_definition(app.state.workflow_center.path(item['id']))
     assert flow.resolved_steps()[0].supplement == note
 

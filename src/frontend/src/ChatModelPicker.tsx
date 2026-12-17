@@ -53,11 +53,11 @@ export default function ChatModelPicker({
     };
     void load();
     window.addEventListener("focus", load);
-    window.addEventListener("beivymate-models-changed", load);
+    window.addEventListener("breezepal-models-changed", load);
     return () => {
       active = false;
       window.removeEventListener("focus", load);
-      window.removeEventListener("beivymate-models-changed", load);
+      window.removeEventListener("breezepal-models-changed", load);
     };
   }, [context]);
   const defaultId = doc?.defaults.chat || doc?.defaults.general;

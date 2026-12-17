@@ -1,8 +1,8 @@
 import pytest
-from beivymate.evaluation.report import EvaluationSet
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMRequest, LLMResponse, LLMUsage, ChatMessage
-from beivymate.runtime.llm.metrics import JsonlMetricsSink, CallMetric
+from breezepal.evaluation.report import EvaluationSet
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMRequest, LLMResponse, LLMUsage, ChatMessage
+from breezepal.runtime.llm.metrics import JsonlMetricsSink, CallMetric
 
 
 def request():

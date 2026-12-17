@@ -39,7 +39,7 @@ def test_system_picker_and_save_multiple_paths(api, tmp_path, monkeypatch):
     directory.mkdir()
     document = library / 'requirements.md'
     document.write_text('需求', encoding='utf-8')
-    from beivymate.application import knowledge_sources
+    from breezepal.application import knowledge_sources
 
     monkeypatch.setattr(knowledge_sources, 'select_path', lambda kind: str(directory) if kind == 'directory' else None)
     assert client.post(route + '/pick-path', json={'kind': 'directory'}).json() == {'path': str(directory)}

@@ -1,4 +1,4 @@
-# BeivyMate 安装与维护手册
+# BreezePal 安装与维护手册
 
 适用范围：当前源码版本及未来本机客户端发行版。更新日期：2026-11-10。
 
@@ -6,7 +6,7 @@
 
 ## 1. 安装前须知
 
-BeivyMate 是独立安装、数据保存在本机的客户端产品，不依赖团队服务器或在线同步。调用云端模型时，需要网络以及相应厂商的账号和 API Key；发送给模型的资料会传输给所选厂商。使用本机模型仍需安装并启动对应推理服务。
+BreezePal 是独立安装、数据保存在本机的客户端产品，不依赖团队服务器或在线同步。调用云端模型时，需要网络以及相应厂商的账号和 API Key；发送给模型的资料会传输给所选厂商。使用本机模型仍需安装并启动对应推理服务。
 
 安装文件与用户数据分开存放。升级或重新安装程序不能作为清空数据的操作；跨设备共享使用资源导入／导出，不直接共享账户数据库。
 
@@ -49,13 +49,13 @@ npm ci --prefix src/frontend
 macOS／Linux：
 
 ```sh
-.venv/bin/python -m beivymate.application.web
+.venv/bin/python -m breezepal.application.web
 ```
 
 Windows PowerShell：
 
 ```powershell
-.\.venv\Scripts\python.exe -m beivymate.application.web
+.\.venv\Scripts\python.exe -m breezepal.application.web
 ```
 
 另开一个终端，在同一个项目根目录启动前端：
@@ -80,8 +80,10 @@ npm run dev --prefix src/frontend
 
 | 系统 | 默认位置 |
 | --- | --- |
-| macOS／Linux | `~/.beivymate/` |
-| Windows | 当前用户目录下的 `.beivymate`，通常为 `%USERPROFILE%\.beivymate` |
+| macOS／Linux | `~/.breezepal/` |
+| Windows | 当前用户目录下的 `.breezepal`，通常为 `%USERPROFILE%\.breezepal` |
+
+从旧版升级时，已存在的 `~/.beivymate/` 原地沿用，避免影响已登记文件的路径。已有系统凭据和旧技能配置可继续读取。
 
 目录内容按模块逐步建立，不要求首次安装时全部存在：
 
@@ -92,15 +94,15 @@ npm run dev --prefix src/frontend
 | `configuration/workflows/` | 工作流配置 |
 | `work/` | 本机数据库、任务及运行相关数据 |
 
-内置资源随程序安装，位于 Python 包的 `beivymate/builtin/` 下，只读。不要通过修改安装目录来编辑内置技能。
+内置资源随程序安装，位于 Python 包的 `breezepal/builtin/` 下，只读。不要通过修改安装目录来编辑内置技能。
 
 指定数据目录可使用后端参数，例如：
 
 ```sh
-.venv/bin/python -m beivymate.application.web --data-dir "/absolute/path/to/beivymate-data"
+.venv/bin/python -m breezepal.application.web --data-dir "/absolute/path/to/breezepal-data"
 ```
 
-Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设置 `BEIVYMATE_DATA_DIR`；命令行 `--data-dir` 优先。`BEIVYMATE_SKILLS_DIR` 可单独覆盖技能目录，启用后必须额外备份该目录。
+Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设置 `BREEZEPAL_DATA_DIR`；命令行 `--data-dir` 优先。`BREEZEPAL_SKILLS_DIR` 可单独覆盖技能目录，启用后必须额外备份该目录。旧版 `BEIVYMATE_DATA_DIR`、`BEIVYMATE_SKILLS_DIR` 和 `BEIVYMATE_API_TARGET` 仍可用，新变量优先。
 
 不要把用户数据放进源码仓库、安装目录或由安装器替换的目录。换一个数据目录相当于打开另一份本机数据，不会自动搬迁原账户和任务。
 
@@ -138,7 +140,7 @@ Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设�
 
 - 页面打不开：确认前端终端仍在运行，使用其显示的实际地址；仅启动后端不会自动提供当前开发前端。
 - 页面提示后台未连接：确认后端启动成功且端口一致。默认前端转发至 `http://127.0.0.1:8000`。
-- 端口被占用：先确认是否已启动一份产品，不重复开启指向同一数据目录的多个后端。确需更改后端端口时使用 `--port`，并在启动前端前设置 `BEIVYMATE_API_TARGET` 指向该地址。当前页面允许的来源包含 5173／4173，自行更改前端端口还需调整允许来源，普通用户不建议修改。
+- 端口被占用：先确认是否已启动一份产品，不重复开启指向同一数据目录的多个后端。确需更改后端端口时使用 `--port`，并在启动前端前设置 `BREEZEPAL_API_TARGET` 指向该地址。当前页面允许的来源包含 5173／4173，自行更改前端端口还需调整允许来源，普通用户不建议修改。
 - 保存密钥失败：检查系统钥匙串／凭据管理服务是否可用或被锁定；不要建立明文密钥文件替代。
 - 重装后显示新账户初始化页：核实启动用户和数据目录是否变化，先找到原数据，不覆盖原目录。
 
@@ -161,7 +163,7 @@ Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设�
 
 ### 8.1 单独备份技能
 
-当前可手工复制整个技能目录：默认是用户数据根目录下的skills/；若使用BEIVYMATE_SKILLS_DIR，以实际覆盖目录为准。请先退出程序，再完整复制，包含每个包的SKILL.md、参考资料、模板、脚本等资源，以及隐藏的.beivymate.json应用配置。只保存SKILL.md可能遗漏运行所需资源和展示信息。
+当前可手工复制整个技能目录：默认是用户数据根目录下的skills/；若使用BREEZEPAL_SKILLS_DIR，以实际覆盖目录为准。请先退出程序，再完整复制，包含每个包的SKILL.md、参考资料、模板、脚本等资源，以及隐藏的 `.breezepal.json` 应用配置（旧包为 `.beivymate.json`）。只保存SKILL.md可能遗漏运行所需资源和展示信息。
 
 将备份放在技能扫描目录之外，避免被重复发现。需要防范硬盘损坏或电脑丢失时，再复制到其他磁盘、移动硬盘或用户自己的备份位置；同一硬盘的副本主要用于误操作恢复，不等于设备故障保护。
 
