@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "Parisienne";
+  src: url("/fonts/parisienne-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+.agent-name {
+  font-family: "Parisienne", cursive;
+  font-size: 1.4em;
+  font-weight: 400;
+  line-height: 1.1;
+}

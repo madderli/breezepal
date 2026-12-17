@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.foundation.paths import AppPaths
-from beivymate.foundation.resources import ResourceRegistry
-from beivymate.configuration.skill_center import SkillCenter, BUILTIN_SKILLS
+from breezepal.foundation.paths import AppPaths
+from breezepal.foundation.resources import ResourceRegistry
+from breezepal.configuration.skill_center import SkillCenter, BUILTIN_SKILLS
 
 
 def copy_skill(root, identity='shared_analysis'):
@@ -68,8 +68,8 @@ def test_failed_validation_cannot_publish_and_validated_revision_is_exact(tmp_pa
 
 
 def test_paths_and_non_destructive_migration(tmp_path, monkeypatch):
-    monkeypatch.setenv('BEIVYMATE_DATA_DIR',str(tmp_path/'user'))
-    from beivymate.documents.defaults import data_directory
+    monkeypatch.setenv('BREEZEPAL_DATA_DIR',str(tmp_path/'user'))
+    from breezepal.documents.defaults import data_directory
     assert data_directory()==tmp_path/'user'
     paths = AppPaths(data_directory())
     assert paths.skills == tmp_path/'user/skills'
@@ -82,3 +82,22 @@ def test_paths_and_non_destructive_migration(tmp_path, monkeypatch):
     assert any('冲突' in message for message in paths.migrate_skills())
     assert (paths.skills/'shared_analysis/SKILL.md').read_text()=='user modified target'
     assert entry.exists()
+
+
+def test_renamed_data_root_preserves_existing_installation(tmp_path, monkeypatch):
+    from breezepal.foundation.paths import app_setting, data_directory
+
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
+    monkeypatch.delenv('BREEZEPAL_DATA_DIR', raising=False)
+    monkeypatch.delenv('BEIVYMATE_DATA_DIR', raising=False)
+    assert data_directory() == tmp_path / '.breezepal'
+    legacy = tmp_path / '.beivymate'
+    legacy.mkdir()
+    assert data_directory() == legacy
+    monkeypatch.setenv('BEIVYMATE_DATA_DIR', str(tmp_path / 'old-override'))
+    assert data_directory() == tmp_path / 'old-override'
+    monkeypatch.setenv('BREEZEPAL_DATA_DIR', str(tmp_path / 'new-override'))
+    assert data_directory() == tmp_path / 'new-override'
+    monkeypatch.setenv('BEIVYMATE_SKILLS_DIR', '/legacy-skills')
+    monkeypatch.delenv('BREEZEPAL_SKILLS_DIR', raising=False)
+    assert app_setting('SKILLS_DIR') == '/legacy-skills'

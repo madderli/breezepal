@@ -3,13 +3,13 @@ import runpy
 from pathlib import Path
 from zipfile import ZipFile
 import pytest
-from beivymate.reporting.report import ReportService
-from beivymate.model.artifact.requirement_understanding import UnderstandingArtifact
-from beivymate.model.artifact.test_analysis import AnalysisArtifact
-from beivymate.model.artifact.test_design import DesignArtifact
-from beivymate.model.artifact.test_execution import ExecutionArtifact
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMResponse
+from breezepal.reporting.report import ReportService
+from breezepal.model.artifact.requirement_understanding import UnderstandingArtifact
+from breezepal.model.artifact.test_analysis import AnalysisArtifact
+from breezepal.model.artifact.test_design import DesignArtifact
+from breezepal.model.artifact.test_execution import ExecutionArtifact
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMResponse
 
 ROOT=Path(__file__).resolve().parents[2]
 
@@ -42,9 +42,9 @@ def test_report_after_three_rounds(tmp_path):
     changed=rounds[0].model_copy(deep=True);changed.plan.items[0].product_version='wrong'
     with pytest.raises(ValueError,match='version'):service.generate(u,a,d,[changed])
 
-    from beivymate.agent.tester.skills.test_report import TestReportSkill
-    from beivymate.runtime.context import AgentContext
-    from beivymate.runtime.checkpoint import digest
+    from breezepal.agent.tester.skills.test_report import TestReportSkill
+    from breezepal.runtime.context import AgentContext
+    from breezepal.runtime.checkpoint import digest
     context=AgentContext();context.set('task_id',d.task_id);context.set('step_id','report')
     inputs={'u':u,'a':a,'d':d,**{str(n):r for n,r in enumerate(rounds)}}
     context.set('step_inputs',inputs)
@@ -56,8 +56,8 @@ def test_report_after_three_rounds(tmp_path):
     context.set('accepted_artifact_hashes',{})
     with pytest.raises(ValueError,match='accepted'):skill.execute(context)
     # A company-specific report workflow uses accepted historical execution only.
-    from beivymate.application.composition import create_tester_agent
-    from beivymate.model.entity.requirement import Requirement
+    from breezepal.application.composition import create_tester_agent
+    from breezepal.model.entity.requirement import Requirement
     (tmp_path/'historical.md').write_text('---\nid: inputs.previous_execution\ncheckpoint: execution-checkpoint-3.json\nsource_key: steps.execute.test_execution\n---\n')
     flow=tmp_path/'company-process.md'
     flow.write_text('---\nid: company-process\nname: 公司自定义过程\nimports:\n  - historical.md\n---\n\n## 步骤：delivery_summary\n- 技能：test_report\n- 输入：inputs.previous_execution\n- 执行授权：auto\n- 结果确认：manual\n')
@@ -118,8 +118,8 @@ def test_report_after_three_rounds(tmp_path):
     output=AgentContext.restore(state.context)
     assert Path(output.get('test_report_directory')).is_relative_to(tmp_path/'final-reports')
     final=output.get('test_report_artifact')
-    from beivymate.documents.runtime import store_for,owner_for
-    from beivymate.documents.models import DocumentRef
+    from breezepal.documents.runtime import store_for,owner_for
+    from breezepal.documents.models import DocumentRef
     refs=output.get('document_outputs')['final_report']
     assert set(refs)=={'test_report','test_report_data','test_report_word'}
     documents=store_for(output)

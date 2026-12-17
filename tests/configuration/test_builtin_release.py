@@ -4,10 +4,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from beivymate.application.web import create_app
-from beivymate.configuration.library import ConfigurationLibrary
-from beivymate.configuration.skill_center import BUILTIN_SKILLS, SkillCenter
-from beivymate.configuration.skill_package import SkillCatalog
+from breezepal.application.web import create_app
+from breezepal.configuration.library import ConfigurationLibrary
+from breezepal.configuration.skill_center import BUILTIN_SKILLS, SkillCenter
+from breezepal.configuration.skill_package import SkillCatalog
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -4,9 +4,9 @@ import base64
 import pytest
 from fastapi.testclient import TestClient
 
-from beivymate.application.web import create_app
-from beivymate.configuration.skill_center import SkillCenter
-from beivymate.configuration.skill_authoring import SkillAuthoring
+from breezepal.application.web import create_app
+from breezepal.configuration.skill_center import SkillCenter
+from breezepal.configuration.skill_authoring import SkillAuthoring
 
 
 class Vault:
@@ -152,8 +152,8 @@ def test_legacy_state_endpoint_cannot_bypass_current_model_check(api):
 
 def test_unclosed_task_locks_new_package_even_after_run_completed(api):
     c,app,owner=api;model(c);s=save(c)
-    assert c.post('/api/v1/workspaces',json={'id':'WS','name':'工作区','knowledge':'资料','project':'项目'}).status_code==201
-    task=c.post('/api/v1/tasks',data={'title':'任务','workspace':'WS','workflow':'uat','description':'需求','version':'1','environment':'uat','locale':'zh-CN','relatedWorkspaces':'[]'},files=[('attachments',('需求.md','业务资料'.encode(),'text/markdown'))],headers={'idempotency-key':'skill-lock-test'})
+    workspace = c.post('/api/v1/workspaces', json={'shortName': 'WS', 'name': '工作空间'}).json()['id']
+    task=c.post('/api/v1/tasks',data={'title':'任务','workspace':workspace,'workflow':'uat','description':'需求','version':'1','environment':'uat','locale':'zh-CN','relatedWorkspaces':'[]'},files=[('attachments',('需求.md','业务资料'.encode(),'text/markdown'))],headers={'idempotency-key':'skill-lock-test'})
     assert task.status_code==201,task.text
     tid=task.json()['id']
     with app.state.portal.db() as db:
@@ -189,8 +189,8 @@ def test_quoted_description_delimiters_and_corrupt_external_metadata(api):
     entry=app.state.paths.skills/s['id']/'SKILL.md'
     # Directly prepare malformed application metadata; scanning must report, not crash.
     import json
-    settings=entry.parent/'.beivymate.json'
-    extra=json.loads(settings.read_text());extra['beivymate-roles']='null'
+    settings=entry.parent/'.breezepal.json'
+    extra=json.loads(settings.read_text());extra['breezepal-roles']='null'
     settings.write_text(json.dumps(extra))
     response=c.get('/api/v1/skill-center')
     assert response.status_code==200 and response.json()['errors']
@@ -220,13 +220,13 @@ def test_help_documents_keep_prototype_content_and_downloads(api):
 
 def test_clean_skill_config_fingerprint_legacy_conversion_and_model_replacement(api):
     c,app,owner=api;model(c);s=save(c)
-    from beivymate.configuration.skill_authoring import skill_settings
+    from breezepal.configuration.skill_authoring import skill_settings
     import json
-    entry=app.state.paths.skills/s['id']/'SKILL.md';settings=entry.parent/'.beivymate.json'
+    entry=app.state.paths.skills/s['id']/'SKILL.md';settings=entry.parent/'.breezepal.json'
     assert settings.exists() and all(not f['path'].startswith('.') for f in s['files'])
     assert c.post('/api/v1/skill-authoring/identifier',json={'name':'需求理解'}).json()['id']=='requirement-understanding'
     # Older packages remain readable; only an explicit save converts their storage.
-    extra=skill_settings(draft());settings.unlink()
+    extra={k.replace('breezepal-', 'beivymate-', 1): v for k, v in skill_settings(draft()).items()};settings.unlink()
     entry.write_text(entry.read_text().replace('---\n\n','metadata: '+json.dumps(extra,ensure_ascii=False)+'\n---\n\n'))
     old=c.get('/api/v1/skill-authoring/'+s['id']).json();assert old['name']==s['name']
     value=draft();value['revision']=old['revision'];s=save(c,value)
@@ -339,3 +339,37 @@ def test_content_modified_time_ignores_save_touch_and_state_changes(api):
         after = save(c, value)
         assert after['revision'] != before['revision']
         assert after['updated'] > before['updated']
+
+
+def test_existing_hidden_settings_keep_original_publication_fingerprint(api):
+    import hashlib
+    import json
+
+    c, app, _ = api
+    model(c)
+    item = save(c)
+    entry = app.state.paths.skills / item['id'] / 'SKILL.md'
+    current_settings = entry.parent / '.breezepal.json'
+    legacy_settings = entry.parent / '.beivymate.json'
+    data = {key.replace('breezepal-', 'beivymate-', 1): value
+            for key, value in json.loads(current_settings.read_bytes()).items()}
+    raw = json.dumps(data, ensure_ascii=False).encode()
+    current_settings.unlink()
+    legacy_settings.write_bytes(raw)
+    fingerprint = hashlib.sha256(
+        b'.beivymate.json' + hashlib.sha256(raw).digest()
+        + b'SKILL.md' + hashlib.sha256(entry.read_bytes()).digest()
+    ).hexdigest()
+    registry = app.state.skill_center.registry
+    registry.validate('skill', item['id'], fingerprint, [])
+    registry.publish('skill', item['id'], fingerprint)
+    reopened = SkillCenter(app.state.paths.skills, registry=registry)
+    published = reopened.require_published(item['id'])
+    assert published['revision'] == fingerprint
+    assert published['name'] == item['name']
+    assert published['state'] == 'published'
+    assert legacy_settings.read_bytes() == raw
+    paused = action(c, published, 'pause').json()
+    assert paused['state'] == 'paused'
+    assert save(c, {**draft(), 'revision': paused['revision']})['state'] == 'draft'
+    assert current_settings.is_file() and not legacy_settings.exists()

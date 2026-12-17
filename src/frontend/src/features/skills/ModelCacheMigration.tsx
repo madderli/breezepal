@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { readStoredPreference } from "./local-state";
 import { Dialog } from "../../components";
 import { type Catalog, modelPayload, servicePayload } from "./model-api";
 import type { ModelService, ConfiguredModel } from "./skill-state";
@@ -15,7 +16,7 @@ export default function ModelCacheMigration({
   const [legacy] = useState(() => {
     try {
       const value = JSON.parse(
-        localStorage.getItem("beivymate.ui.v1.models") || "null",
+        readStoredPreference("models") || "null",
       );
       if (!Array.isArray(value?.services) || !Array.isArray(value?.models))
         return undefined;

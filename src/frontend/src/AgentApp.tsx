@@ -1,4 +1,7 @@
+import { AgentAvatar, AgentName, agentName } from "./AgentAvatar";
+import KnowledgeSettings from "./features/skills/KnowledgeSettings";
 import ChatModelPicker from "./ChatModelPicker";
+import WorkspaceKnowledgeDialog from "./WorkspaceKnowledgeDialog";
 import { WorkspaceCard } from "./WorkspaceCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,24 +18,25 @@ import {
   Pause,
   Plus,
   Settings2,
-  Sparkles,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { api, ApiError } from "./api";
 import TaskReminder from "./TaskReminder";
+import Workbench from "./Workbench";
 import ProductSidebar from "./ProductSidebar";
-import { Dialog, Badge } from "./components";
+import { AccountAvatar, Dialog, Badge } from "./components";
 import { PersonalLogin, AccountSettings } from "./Account";
 import { TaskForm, WorkspaceForm } from "./forms";
 import { TaskEdit } from "./TaskEdit";
 import { RunPanel, RunNotifications } from "./RunPanel";
-import { RoleSelection } from "./AuthLayout";
 import SkillCenter from "./features/skills/SkillCenter";
 import { ConfigurationLibrary } from "./ConfigurationLibrary";
 import { DocumentLibrary } from "./DocumentLibrary";
 import { OutputPreferences } from "./OutputPreferences";
 import {
   emptyBoard,
+  needsTaskAttention,
   statusLabels,
   type Board,
   type Session,
@@ -55,20 +59,25 @@ function readRoute(): Route {
     return { page: "start" };
   }
 }
-const landingPages = ["home", "workspaces", "skills", "workflows", "analytics"];
-const unfinished = (t: Task) => t.status !== "completed";
+const landingPages = ["workbench", "home", "workspaces", "skills", "workflows", "analytics"];
+function TaskBadge({ task }: { task: Task }) {
+  return task.closedAt ? <span className="badge completed">已关闭</span> : <Badge status={task.status} />;
+}
 export default function AgentApp() {
   const [route, setRoute] = useState(readRoute);
   const [session, setSession] = useState<Session | null>(null);
   const [board, setBoard] = useState<Board>(emptyBoard);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
-  const [roleChosen, setRoleChosen] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState("");
+  const [closeTaskError, setCloseTaskError] = useState("");
+  const closeTaskRevision = useRef("");
+  const closeTaskRequest = useRef<{ signature: string; key: string } | null>(null);
   const [disableWorkspaceId, setDisableWorkspaceId] = useState("");
   const [disableError, setDisableError] = useState("");
+  const [viewingKnowledge, setViewingKnowledge] = useState<{ id: string; name: string; savedWithWarnings?: boolean }>();
   const [editingWorkspace, setEditingWorkspace] = useState<Workspace>();
   const [draft, setDraft] = useState<Partial<Task>>();
   const [prompt, setPrompt] = useState("");
@@ -79,6 +88,7 @@ export default function AgentApp() {
   const [requestedRun, setRequestedRun] = useState<string>();
   const [period, setPeriod] = useState("all");
   const [metricWs, setMetricWs] = useState("all");
+  const [metricQuery, setMetricQuery] = useState("");
   const generation = useRef(0);
   const flight = useRef<Promise<void> | null>(null);
   const messageKey = useRef<
@@ -159,19 +169,15 @@ export default function AgentApp() {
       ? `workspace:${workspace.id}`
       : "global";
   const isLanding =
-    landingPages.includes(route.page) || route.page === "models";
+    landingPages.includes(route.page) || ["models", "knowledge"].includes(route.page);
   const isChat = ["workspace", "task", "start"].includes(route.page);
-  const defaultId = board.defaultWorkspace || board.workspaces[0]?.id;
+  const pendingTasks = board.tasks.filter(needsTaskAttention);
+  const pendingCount = pendingTasks.length;
   useEffect(() => {
-    if (
-      connected &&
-      session?.authenticated &&
-      roleChosen &&
-      route.page === "start" &&
-      defaultId
-    )
-      go("workspace", defaultId);
-  }, [connected, session?.authenticated, roleChosen, route.page, defaultId]);
+    if (connected && session?.authenticated && route.page === "start") {
+      go(pendingCount ? "home" : "workbench");
+    }
+  }, [connected, session?.authenticated, route.page, pendingCount]);
   useEffect(() => {
     let active = true;
     setMessages([]);
@@ -284,7 +290,7 @@ export default function AgentApp() {
     setChatError("");
   }
   const tasksIn = (id: string) =>
-    board.tasks.filter((t) => t.workspace === id && unfinished(t));
+    pendingTasks.filter((t) => t.workspace === id);
   const rows = (items: Task[]) => (
     <div className="ad-task-list">
       {items.map((t) => (
@@ -295,7 +301,7 @@ export default function AgentApp() {
           <span>
             <strong>{t.title}</strong>
             <small>
-              {t.workspace} ·{" "}
+              {board.workspaces.find((space) => space.id === t.workspace)?.shortName ?? t.workspace} ·{" "}
               {board.workflows.find((f) => f.id === t.workflow)?.name ||
                 t.workflow}
               {!t.main && (
@@ -309,19 +315,23 @@ export default function AgentApp() {
               )}
             </small>
           </span>
-          {t.configurationIssue ? (
+          {t.configurationIssue && !t.closedAt ? (
             <span className="ad-badge error">配置失效</span>
           ) : (
-            <Badge status={t.status} />
+            <TaskBadge task={t} />
           )}
           <ChevronRight size={15} />
         </button>
       ))}
     </div>
   );
+  const metricTerm = metricQuery.trim().toLocaleLowerCase();
   const filtered = board.tasks.filter(
     (t) =>
       (metricWs === "all" || t.workspace === metricWs) &&
+      (!metricTerm || [t.id, t.title, ...(t.products ?? []), ...(t.projects ?? [])].some(
+        (value) => value.toLocaleLowerCase().includes(metricTerm),
+      )) &&
       (period === "all" ||
         (!!t.createdAt &&
           Date.now() - Date.parse(t.createdAt) < Number(period) * 86400000)),
@@ -333,33 +343,15 @@ export default function AgentApp() {
         connected={connected}
         connectionError={error}
         refresh={refresh}
-        loggedIn={async (s) => {
-          setSession(s);
-          setRoleChosen(false);
+        loggedIn={async () => {
+          generation.current++;
+          flight.current = null;
           go("start");
           await refresh();
         }}
       />
     );
-  if (!roleChosen)
-    return (
-      <RoleSelection
-        busy={busy}
-        error={error}
-        enter={() => {
-          setRoleChosen(true);
-          go(defaultId ? "workspace" : "start", defaultId);
-        }}
-        back={() =>
-          void mutate(async () => {
-            await api.logout();
-            setSession(null);
-            setRoleChosen(false);
-            go("start");
-          })
-        }
-      />
-    );
+  const userName = session.user?.name || "用户";
   return (
     <div className="agent-demo production-agent">
       <ProductSidebar
@@ -367,12 +359,13 @@ export default function AgentApp() {
         workspaceId={workspace?.id}
         workspaces={board.workspaces.map((w) => ({
           id: w.id,
+          shortName: w.shortName,
           name: w.name,
           count: tasksIn(w.id).length,
-          isDefault: defaultId === w.id,
         }))}
-        taskCount={board.tasks.filter(unfinished).length}
-        userName={session.user?.name || "用户"}
+        taskCount={pendingCount}
+        roleLabel={session.roleName ?? (session.role === "tester" ? "测试工程师" : undefined)}
+        userName={userName}
         mobile={mobile}
         close={() => setMobile(false)}
         navigate={go}
@@ -398,14 +391,13 @@ export default function AgentApp() {
             flight.current = null;
             setSession(null);
             setBoard(emptyBoard());
-            setRoleChosen(false);
             setFiles([]);
             setMessages([]);
             go("start");
           })
         }
       />
-      <div className={`ad-shell ${isChat ? "ad-workspace-shell" : ""}`}>
+      <div className={`ad-shell ${isChat ? "ad-workspace-shell" : ""}${route.page === "workbench" ? " workbench-shell" : ""}`}>
         <header className={`ad-header ${isLanding ? "landing-header" : ""}`}>
           <button
             className="ad-mobile"
@@ -422,7 +414,7 @@ export default function AgentApp() {
                 <Layers size={16} />
                 {workspace ? (
                   <>
-                    <b className="workspace-header-id">{workspace.id}</b>
+                    <b className="workspace-header-id">{workspace.shortName ?? workspace.id}</b>
                     {workspace.name}
                   </>
                 ) : (
@@ -432,8 +424,9 @@ export default function AgentApp() {
             ) : (
               (
                 {
+                  workbench: "我的工作台",
                   home: "我的任务",
-                  workspaces: "工作区",
+                  workspaces: "工作空间",
                   skills: "技能中心",
                   models: "模型配置",
                   workflows: "工作流",
@@ -469,13 +462,13 @@ export default function AgentApp() {
                     <div className="ad-welcome">
                       <h1>
                         {board.workspaces.length
-                          ? "工作区不可用"
-                          : "创建你的第一个工作区"}
+                          ? "工作空间不可用"
+                          : "创建你的第一个工作空间"}
                       </h1>
                       <p>
                         {board.workspaces.length
-                          ? "请从左侧选择工作区。"
-                          : "按产品或项目组织任务。第一个工作区将设为默认工作区。"}
+                          ? "请从左侧选择工作空间。"
+                          : "创建工作空间，组织任务和常用知识。"}
                       </p>
                       <button
                         className="ad-primary"
@@ -485,7 +478,7 @@ export default function AgentApp() {
                           setDialog("workspace");
                         }}
                       >
-                        创建工作区
+                        创建工作空间
                       </button>
                     </div>
                   ) : !task ? (
@@ -493,7 +486,7 @@ export default function AgentApp() {
                       {workspace.paused && (
                         <div className="workspace-state-notice">
                           <Pause size={15} />
-                          <span>工作区已停用，启用后可继续开展任务。</span>
+                          <span>工作空间已停用，启用后可继续开展任务。</span>
                           <button
                             disabled={busy || !can("workspace.write")}
                             onClick={() =>
@@ -508,7 +501,7 @@ export default function AgentApp() {
                               )
                             }
                           >
-                            启用工作区
+                            启用工作空间
                           </button>
                         </div>
                       )}
@@ -532,10 +525,12 @@ export default function AgentApp() {
                       <div className="ad-thread-title">
                         <span className="ad-kicker">TASK CONVERSATION</span>
                         <h1>{task.title}</h1>
-                        <Badge status={task.status} />
+                        <TaskBadge task={task} />
+                        {!!task.products?.length && <p>产品 · {task.products.join("、")}</p>}
+                        {!!task.projects?.length && <p>项目 · {task.projects.join("、")}</p>}
                       </div>
                       <div className="ad-message user">
-                        <span className="ad-message-avatar">你</span>
+                        <AccountAvatar name={userName} />
                         <div>
                           <p>{task.description || "需求见附件。"}</p>
                           {task.attachments?.map((a) => (
@@ -552,22 +547,24 @@ export default function AgentApp() {
                       </div>
                       <div className="ad-thread-note">
                         <GitBranch size={17} />
-                        {task.status === "completed"
-                          ? "任务已完成，可复制配置创建新任务。"
+                        {task.closedAt
+                          ? "任务已关闭，可查看记录或复制为新任务。"
+                          : task.status === "completed"
+                          ? "任务已完成，核对结果后可手动关闭。"
                           : "在右侧查看执行过程、审核产物或准备运行。"}
                       </div>
                     </div>
                   )}
                   {messages.map((m) => (
                     <div className={`ad-message ${m.role}`} key={m.id}>
-                      <span className="ad-message-avatar">
-                        {m.role === "user" ? "你" : <Sparkles size={17} />}
-                      </span>
+                      {m.role === "user" ? <AccountAvatar name={userName} /> : (
+                        <span className="ad-message-avatar" aria-hidden="true"><AgentAvatar /></span>
+                      )}
                       <div className="workspace-message-bubble">
                         <span className="workspace-message-author">
                           {m.role === "user"
                             ? session.user?.name || "你"
-                            : "OmniAlba"}
+                            : <AgentName />}
                         </span>
                         <p>{m.text}</p>
                         {m.role === "assistant" && m.model && (
@@ -577,8 +574,8 @@ export default function AgentApp() {
                     </div>
                   ))}
                 </div>
-                {workspace && (
-                  <>
+                {workspace && !task?.closedAt && (
+                  <div className="workspace-composer">
                     <form
                       className="ad-composer"
                       onSubmit={(e) => {
@@ -610,8 +607,8 @@ export default function AgentApp() {
                       </div>
                       <textarea
                         id="workspace-message-input"
-                        aria-label="发送给 Ivy"
-                        placeholder="告诉 OmniAlba 你想完成什么？你也可以从点击「新任务」开始…"
+                        aria-label={`发送给 ${agentName}`}
+                        placeholder={`告诉 ${agentName} 你想完成什么？你也可以从点击「新任务」开始…`}
                         value={prompt}
                         disabled={busy || !connected || workspace.paused}
                         onChange={(e) => setPrompt(e.target.value)}
@@ -693,14 +690,46 @@ export default function AgentApp() {
                         </button>
                       </div>
                     </form>
+                    <AccountAvatar name={userName} className="workspace-composer-avatar" />
                     {chatError && (
-                      <p role="alert" className="production-chat-error">
-                        {chatError}
-                      </p>
+                      <div className="production-chat-error">
+                        <TriangleAlert size={16} aria-hidden="true" />
+                        <div role="alert">{chatError}</div>
+                        <button type="button" aria-label="关闭对话提示" onClick={() => setChatError("")}>
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </div>
                     )}
-                  </>
+                  </div>
                 )}
               </>
+            )}
+            {route.page === "workbench" && (
+              <Workbench
+                key={session.user?.id}
+                board={board}
+                userName={userName}
+                connected={connected}
+                canCreateTask={can("task.create") && board.workflows.length > 0 && board.workspaces.some((space) => !space.paused)}
+                canCreateWorkspace={can("workspace.write")}
+                canChat={can("chat")}
+                canReadReports={can("documents.manage")}
+                openTask={(id, runId) => {
+                  setRequestedRun(runId);
+                  go("task", id);
+                }}
+                openTaskCenter={() => go("home")}
+                createTask={(workspace) => {
+                  setFiles([]);
+                  setDraft({ workspace });
+                  setDialog("task");
+                }}
+                createWorkspace={() => {
+                  setEditingWorkspace(undefined);
+                  setDialog("workspace");
+                }}
+                configureModels={() => go("models")}
+              />
             )}
             {route.page === "home" && (
               <>
@@ -718,38 +747,37 @@ export default function AgentApp() {
                       id="task-pending-statistics-title"
                       className="ad-section-label task-home-section-heading"
                     >
-                      待完成任务
+                      待处理任务
                     </h2>
                     <div
                       className="ad-status-grid task-status-grid"
-                      aria-label="待完成任务状态"
+                      aria-label="待处理任务状态"
                     >
                       {Object.entries(statusLabels)
                         .filter(
                           ([s]) =>
-                            s !== "completed" &&
-                            ([
+                            [
                               "pending",
                               "running",
                               "review",
                               "paused",
                             ].includes(s) ||
-                              board.tasks.some((t) => t.status === s)),
+                              pendingTasks.some((t) => t.status === s),
                         )
                         .map(([s, label]) => (
                           <div
                             key={s}
                             className={
-                              board.tasks.some((t) => t.status === s)
+                              pendingTasks.some((t) => t.status === s)
                                 ? ""
                                 : "task-status-empty"
                             }
                           >
                             <div className="task-status-head">
-                              <span>{label}</span>
+                              <span>{s === "completed" ? "待关闭" : label}</span>
                               <strong>
                                 {
-                                  board.tasks.filter((t) => t.status === s)
+                                  pendingTasks.filter((t) => t.status === s)
                                     .length
                                 }
                               </strong>
@@ -765,7 +793,7 @@ export default function AgentApp() {
                                     onClick={() => go("workspace", w.id)}
                                     title={w.name}
                                   >
-                                    {w.id}{" "}
+                                    {w.shortName ?? w.id}{" "}
                                     <b>
                                       {
                                         tasksIn(w.id).filter(
@@ -775,7 +803,7 @@ export default function AgentApp() {
                                     </b>
                                   </button>
                                 ))}
-                              {!board.tasks.some((t) => t.status === s) && (
+                              {!pendingTasks.some((t) => t.status === s) && (
                                 <span className="task-status-none">
                                   暂无任务
                                 </span>
@@ -789,7 +817,7 @@ export default function AgentApp() {
                 <TaskReminder tasks={board.tasks}>
                   <section
                     className="task-pending-section"
-                    aria-label="待完成任务"
+                    aria-label="待处理任务"
                   >
                     {board.workspaces
                       .filter((w) => tasksIn(w.id).length)
@@ -801,21 +829,21 @@ export default function AgentApp() {
                               className="task-workspace-chevron"
                             />
                             <span className="task-workspace-identity">
-                              <b className="task-workspace-id">{w.id}</b>
+                              <b className="task-workspace-id">{w.shortName ?? w.id}</b>
                               <span className="task-workspace-name">
                                 {w.name}
                               </span>
                             </span>
                             <span className="task-workspace-count">
-                              <b>{tasksIn(w.id).length}</b> 个未完成
+                              <b>{tasksIn(w.id).length}</b> 个待处理
                             </span>
                           </summary>
                           {rows(tasksIn(w.id))}
                         </details>
                       ))}
-                    {!board.tasks.some(unfinished) && (
+                    {!pendingCount && (
                       <div className="task-empty-list">
-                        当前没有待完成任务，新的目标随时可以开始。
+                        当前没有待处理任务，新的目标随时可以开始。
                       </div>
                     )}
                   </section>
@@ -827,12 +855,14 @@ export default function AgentApp() {
                 <div className="ad-page-title homepage-heading">
                   <span className="ad-kicker">ANALYTICS</span>
                   <h1>分析统计</h1>
-                  <p>查看任务完成情况，了解各工作区的进展。</p>
+                  <p>查看任务完成情况，了解各工作空间的进展。</p>
                 </div>
                 <section className="task-statistics" aria-label="任务统计">
                   <div className="ad-section-label">
                     任务统计
                     <div className="ad-filters">
+                      <input type="search" aria-label="搜索统计任务" placeholder="搜索任务、产品或项目"
+                        value={metricQuery} onChange={(event) => setMetricQuery(event.target.value)} />
                       <select
                         aria-label="统计时间"
                         value={period}
@@ -843,11 +873,11 @@ export default function AgentApp() {
                         <option value="30">近30天</option>
                       </select>
                       <select
-                        aria-label="统计工作区"
+                        aria-label="统计工作空间"
                         value={metricWs}
                         onChange={(e) => setMetricWs(e.target.value)}
                       >
-                        <option value="all">全部工作区</option>
+                        <option value="all">全部工作空间</option>
                         {board.workspaces.map((w) => (
                           <option value={w.id} key={w.id}>
                             {w.name}
@@ -863,13 +893,13 @@ export default function AgentApp() {
                     </div>
                     <div>
                       <strong>
-                        {filtered.filter((t) => !unfinished(t)).length}
+                        {filtered.filter((t) => !needsTaskAttention(t)).length}
                       </strong>
-                      <span>已完成</span>
+                      <span>已关闭</span>
                     </div>
                     <div>
-                      <strong>{filtered.filter(unfinished).length}</strong>
-                      <span>未完成</span>
+                      <strong>{filtered.filter(needsTaskAttention).length}</strong>
+                      <span>未关闭</span>
                     </div>
                   </div>
                 </section>
@@ -879,8 +909,10 @@ export default function AgentApp() {
               <>
                 <div className="ad-page-title homepage-heading">
                   <span className="ad-kicker">WORKSPACES</span>
-                  <h1>我的工作区</h1>
-                  <p>双击卡片进入您的工作区，与 Agent 一起推进任务。</p>
+                  <h1>我的工作空间</h1>
+                  <p>{board.workspaces.some((w) => !w.paused)
+                    ? "双击卡片进入您的工作空间，与 Agent 一起推进任务。"
+                    : "暂无已启用的工作空间，请创建或启用一个工作空间。"}</p>
                   <button
                     className="ad-primary homepage-heading-action"
                     disabled={!can("workspace.write")}
@@ -890,7 +922,7 @@ export default function AgentApp() {
                     }}
                   >
                     <Plus size={16} />
-                    新建工作区
+                    新建工作空间
                   </button>
                 </div>
                 <div className="wcd-grid">
@@ -898,15 +930,13 @@ export default function AgentApp() {
                     <WorkspaceCard
                       key={w.id}
                       workspace={{
-                        id: w.id,
+                        id: w.shortName ?? w.id,
                         name: w.name,
                         description: w.description ?? w.subtitle,
-                        products: w.products ?? (w.product ? [w.product] : []),
-                        projects: w.projects ?? (w.project ? [w.project] : []),
-                        directories:
-                          w.knowledgeDirectories ??
-                          (w.knowledge ? [w.knowledge] : []),
-                        isDefault: defaultId === w.id,
+                        directories: [
+                          ...(w.knowledgeSources ?? []).map((source) => source.name),
+                          ...(w.knowledgeDirectories ?? (w.knowledge ? [w.knowledge] : [])),
+                        ],
                         enabled: !w.paused,
                         pending: tasksIn(w.id).map((t) => ({
                           related: !t.main,
@@ -933,14 +963,16 @@ export default function AgentApp() {
                           setDisableWorkspaceId(w.id);
                         }
                       }}
+                      viewKnowledge={() => setViewingKnowledge(w)}
                       open={() => go("workspace", w.id)}
                     />
                   ))}
                 </div>
               </>
             )}
+            {route.page === "knowledge" && can("configuration.manage") && <KnowledgeSettings />}
             {["skills", "models", "workflows"].includes(route.page) && (
-              <SkillCenter embedded page={route.page} navigate={go} />
+              <SkillCenter embedded page={route.page} navigate={go} sessionRole={session.role} />
             )}
           </main>
           {task && (
@@ -961,7 +993,7 @@ export default function AgentApp() {
                 {board.workflows.find((f) => f.id === task.workflow)?.name ||
                   task.workflow}
               </h2>
-              <Badge status={task.status} />
+              <TaskBadge task={task} />
               {task.configurationIssue && (
                 <div className="ad-error">{task.configurationIssue}</div>
               )}
@@ -1009,7 +1041,7 @@ export default function AgentApp() {
               <div className="ad-execution-actions">
                 <button
                   disabled={
-                    busy || !can("task.manage") || task.status === "completed"
+                    busy || !can("task.manage") || !!task.closedAt || task.status === "completed"
                   }
                   onClick={() => setDialog("edit-task")}
                 >
@@ -1023,10 +1055,18 @@ export default function AgentApp() {
                   <Copy size={15} />
                   复制任务
                 </button>
+                {can("task.manage") && task.allowedActions.includes("close") && !task.closedAt && (
+                  <button disabled={busy} onClick={() => {
+                    setCloseTaskError("");
+                    closeTaskRevision.current = task.revision;
+                    closeTaskRequest.current = null;
+                    setDialog("close-task");
+                  }}>关闭任务</button>
+                )}
                 {task.allowedActions
                   .filter(
                     (v) =>
-                      ["pause", "resume"].includes(v) &&
+                      !task.closedAt && ["pause", "resume"].includes(v) &&
                       task.status !== "completed",
                   )
                   .map((verb) => (
@@ -1062,7 +1102,7 @@ export default function AgentApp() {
                 ))}
               </details>
               <p className="ad-panel-foot">
-                任务与过程文档保留。已完成任务可复制，不可重新执行。
+                {task.closedAt ? "任务及过程文档已保留。" : "关闭任务后，任务及过程文档将保留。"}
               </p>
             </aside>
           )}
@@ -1091,6 +1131,11 @@ export default function AgentApp() {
           }}
         />
       )}
+      {viewingKnowledge && (
+        <WorkspaceKnowledgeDialog key={viewingKnowledge.id} id={viewingKnowledge.id}
+          name={viewingKnowledge.name} savedWithWarnings={viewingKnowledge.savedWithWarnings}
+          canCheck={can("workspace.write")} close={() => setViewingKnowledge(undefined)} />
+      )}
       {disableWorkspaceId &&
         (() => {
           const target = board.workspaces.find(
@@ -1100,7 +1145,7 @@ export default function AgentApp() {
           const pending = tasksIn(target.id).length;
           return (
             <Dialog
-              title="停用工作区"
+              title="停用工作空间"
               className="wcd-confirm"
               close={() => {
                 if (!busy) setDisableWorkspaceId("");
@@ -1112,13 +1157,13 @@ export default function AgentApp() {
                     <Pause size={22} />
                   </span>
                   <section>
-                    <h3>暂时停用 {target.id}？</h3>
-                    <p>停用后保留工作区配置和历史资料，可随时重新启用。</p>
+                    <h3>暂时停用 {target.shortName ?? target.id}？</h3>
+                    <p>停用后保留工作空间配置和历史资料，可随时重新启用。</p>
                   </section>
                 </div>
                 <div>
                   <span>{target.name}</span>
-                  <b>{pending} 项未完成任务</b>
+                  <b>{pending} 项未关闭任务</b>
                 </div>
                 {pending > 0 && (
                   <p role="alert">
@@ -1127,16 +1172,15 @@ export default function AgentApp() {
                 )}
                 {disableError && <p role="alert">{disableError}</p>}
               </div>
-              <footer>
+              <footer className="mr-footer">
                 <button
-                  className="secondary"
                   disabled={busy}
                   onClick={() => setDisableWorkspaceId("")}
                 >
                   取消
                 </button>
                 <button
-                  className="primary"
+                  className="ad-primary"
                   disabled={busy || pending > 0 || !can("workspace.write")}
                   onClick={async () => {
                     setBusy(true);
@@ -1166,17 +1210,46 @@ export default function AgentApp() {
           workspace={editingWorkspace}
           workspaces={board.workspaces}
           tasks={board.tasks}
-          isDefault={
-            !board.workspaces.length || defaultId === editingWorkspace?.id
-          }
           close={() => setDialog("")}
-          saved={async () => {
-            await refresh();
-            if (!board.workspaces.length) go("start");
-          }}
+          onKnowledgeWarning={(id, name) => setViewingKnowledge({ id, name, savedWithWarnings: true })}
+          saved={refresh}
         />
       )}
-      {dialog === "edit-task" && task && (
+      {dialog === "close-task" && task && !task.closedAt && can("task.manage") && (
+        <Dialog title="关闭任务" className="mr-dialog" close={() => { if (!busy) setDialog(""); }}>
+          <form onSubmit={async (event) => {
+            event.preventDefault();
+            if (busy) return;
+            const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+            const revision = closeTaskRevision.current;
+            const signature = JSON.stringify([task.id, revision, reason]);
+            if (closeTaskRequest.current?.signature !== signature)
+              closeTaskRequest.current = { signature, key: crypto.randomUUID() };
+            setBusy(true);
+            setCloseTaskError("");
+            try {
+              await api.action(task.id, "close", revision, closeTaskRequest.current.key, reason);
+              await refresh();
+              setDialog("");
+            } catch (error) {
+              setCloseTaskError((error as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}>
+            <div className="mr-dialog-body">
+              <p>关闭「{task.title}」后，任务和运行记录仍可查看。工作空间的相关任务全部关闭后可编辑或停用。</p>
+              <label>关闭说明（选填）<input name="reason" maxLength={500} disabled={busy} /></label>
+              {closeTaskError && <p role="alert">{closeTaskError}</p>}
+            </div>
+            <footer className="mr-footer">
+              <button type="button" disabled={busy} onClick={() => setDialog("")}>取消</button>
+              <button className="ad-primary" disabled={busy}>{busy ? "关闭中…" : "确认关闭"}</button>
+            </footer>
+          </form>
+        </Dialog>
+      )}
+      {dialog === "edit-task" && task && !task.closedAt && (
         <TaskEdit
           task={task}
           workflows={board.workflows}
@@ -1212,6 +1285,9 @@ export default function AgentApp() {
               }}
             >
               模型配置
+            </button>
+            <button disabled={!can("configuration.manage")} onClick={() => { setDialog(""); go("knowledge"); }}>
+              知识库管理
             </button>
             <button
               disabled={!can("documents.manage")}

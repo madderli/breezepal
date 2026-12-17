@@ -1,4 +1,4 @@
-from beivymate.model.entity.test_case import TestCase
+from breezepal.model.entity.test_case import TestCase
 
 def test_test_case():
     test_case_data = {

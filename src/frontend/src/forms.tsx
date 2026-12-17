@@ -1,8 +1,9 @@
-import { WorkspaceEditor, type WorkspaceDraft } from "./WorkspaceEditor";
-import { useRef, useState } from "react";
-import { api } from "./api";
+import { WorkspaceEditor, type WorkspaceDraft, type WorkspaceKnowledge } from "./WorkspaceEditor";
+import { useEffect, useRef, useState } from "react";
+import { api, request } from "./api";
 import { Dialog } from "./components";
 import { AttachmentInput } from "./attachments";
+import { readTaskScope, TaskScopeFields } from "./TaskScopeFields";
 import { statusLabels, type Board, type Workspace, type Task } from "./model";
 export function TaskForm({
   board,
@@ -50,6 +51,11 @@ export function TaskForm({
           setError("");
           setBusy(true);
           const data = new FormData(e.currentTarget);
+          const scopes = Object.fromEntries(related.map((id) => [id, readTaskScope(data, `:${id}`)]));
+          const scope = readTaskScope(data);
+          data.set("products", JSON.stringify(scope.products));
+          data.set("projects", JSON.stringify(scope.projects));
+          if (related.length) data.set("relatedTaskScopes", JSON.stringify(scopes));
           data.set("relatedWorkspaces", JSON.stringify(related));
           files.forEach((f) => data.append("attachments", f));
           try {
@@ -71,7 +77,7 @@ export function TaskForm({
           </label>
           <div className="form-grid">
             <label>
-              主工作区
+              主工作空间
               <select
                 name="workspace"
                 required
@@ -85,7 +91,7 @@ export function TaskForm({
               >
                 {board.workspaces.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.id} · {w.name}
+                    {w.shortName ?? w.id} · {w.name}
                   </option>
                 ))}
               </select>
@@ -106,25 +112,29 @@ export function TaskForm({
               </select>
             </label>
           </div>
+          <TaskScopeFields task={draft} />
           <fieldset>
             <legend>同步创建关联任务</legend>
             {board.workspaces
               .filter((w) => w.id !== workspace)
               .map((w) => (
-                <label className="checkbox-label" key={w.id}>
-                  <input
-                    type="checkbox"
-                    checked={related.includes(w.id)}
-                    onChange={(e) =>
-                      setRelated((old) =>
-                        e.target.checked
-                          ? [...old, w.id]
-                          : old.filter((id) => id !== w.id),
-                      )
-                    }
-                  />
-                  {w.id} · {w.name}
-                </label>
+                <div key={w.id}>
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={related.includes(w.id)}
+                      onChange={(e) =>
+                        setRelated((old) =>
+                          e.target.checked
+                            ? [...old, w.id]
+                            : old.filter((id) => id !== w.id),
+                        )
+                      }
+                    />
+                    {w.shortName ?? w.id} · {w.name}
+                  </label>
+                  {related.includes(w.id) && <TaskScopeFields suffix={`:${w.id}`} />}
+                </div>
               ))}
           </fieldset>
           <div className="flow-preview">
@@ -187,6 +197,7 @@ export function TaskForm({
               name="analysisStrategy"
               defaultValue={draft?.analysisStrategy}
             >
+              <option value="inherit">使用工作流或技能设置</option>
               <option value="standard">标准</option>
               <option value="simple">简要</option>
               <option value="deep">深入</option>
@@ -207,7 +218,7 @@ export function TaskForm({
             <input
               name="outputDirectory"
               defaultValue={draft?.outputDirectory}
-              placeholder="可选，留空继承工作区或个人设置"
+              placeholder="可选，留空继承工作空间或个人设置"
             />
           </label>
           <label>
@@ -249,54 +260,70 @@ export function TaskForm({
 }
 export function WorkspaceForm({
   workspace,
-  isDefault = false,
   workspaces = [],
   tasks = [],
   close,
   saved,
+  onKnowledgeWarning,
 }: {
   workspace?: Workspace;
-  isDefault?: boolean;
   workspaces?: Workspace[];
   tasks?: Task[];
   close: () => void;
   saved: () => Promise<void>;
+  onKnowledgeWarning?: (workspaceId: string, workspaceName: string) => void;
 }) {
+  const [knowledge, setKnowledge] = useState<WorkspaceKnowledge[]>([]);
+  const [knowledgeError, setKnowledgeError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<{ items: typeof knowledge }>("/workspaces/knowledge-sources", { signal: controller.signal })
+      .then(({ items }) => setKnowledge(items))
+      .catch((error) => {
+        if (!controller.signal.aborted) setKnowledgeError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
   const draft = (w: Workspace): WorkspaceDraft => ({
     key: w.id,
-    id: w.id,
+    id: w.shortName ?? w.id,
+    knowledgeSourceIds: w.knowledgeSourceIds ?? [],
     name: w.name,
     description: w.description ?? w.subtitle,
-    products: w.products ?? (w.product ? [w.product] : []),
-    projects: w.projects ?? (w.project ? [w.project] : []),
     directories: w.knowledgeDirectories ?? (w.knowledge ? [w.knowledge] : []),
-    isDefault: w.id === workspace?.id && isDefault,
     pending: tasks
-      .filter((t) => t.workspace === w.id && t.status !== "completed")
+      .filter((t) => t.workspace === w.id && !t.closedAt)
       .map((t) => ({ name: t.title, status: statusLabels[t.status] })),
   });
   return (
     <WorkspaceEditor
       initial={workspace ? draft(workspace) : undefined}
       existing={workspaces.map(draft)}
-      defaultChecked={isDefault}
+      pickPath={async (kind) => {
+        const result = await request<{ path: string | null }>("/workspaces/pick-knowledge-path", {
+          method: "POST",
+          body: JSON.stringify({ kind }),
+        }, 310_000);
+        return result.path;
+      }}
+      knowledge={knowledge}
+      knowledgeError={knowledgeError}
       close={close}
       save={async (value) => {
-        await api.saveWorkspace(
+        const result = await api.saveWorkspace(
           {
-            id: value.id,
+            shortName: value.id,
             name: value.name,
             description: value.description,
-            products: value.products,
-            projects: value.projects,
+            knowledgeSourceIds: value.knowledgeSourceIds ?? [],
             knowledgeDirectories: value.directories,
-            isDefault: value.isDefault,
             expectedRevision: workspace?.revision,
           },
           workspace?.id,
         );
         await saved();
         close();
+        if (result.inaccessiblePaths?.length) onKnowledgeWarning?.(result.id, value.name);
       }}
     />
   );

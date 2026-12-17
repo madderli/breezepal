@@ -8,7 +8,7 @@ import {
   Pause,
   X,
 } from "lucide-react";
-import { BrandWordmark } from "./BrandWordmark";
+import { BrandMark, BrandWordmark, type BrandBackground } from "./BrandWordmark";
 import { statusLabels, type Status } from "./model";
 const icons = {
   running: LoaderCircle,
@@ -32,19 +32,28 @@ export function Badge({ status }: { status: Status }) {
     </span>
   );
 }
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({
+  compact = false,
+  background = "light",
+}: {
+  compact?: boolean;
+  background?: BrandBackground;
+}) {
   return (
-    <div className="brand" role="img" aria-label="OmniAlba">
+    <div className="brand" role="img" aria-label="BreezePal">
       <span className="brand-icon">
-        <img src="/omnialba-mark.svg" alt="" width="50" height="34" />
+        <BrandMark background={background} />
       </span>
       {!compact && (
         <span className="brand-wordmark">
-          <BrandWordmark />
+          <BrandWordmark background={background} />
         </span>
       )}
     </div>
   );
+}
+export function AccountAvatar({ name, className = "" }: { name: string; className?: string }) {
+  return <span aria-hidden="true" className={`ps-avatar ${className}`}>{Array.from(name)[0]}</span>;
 }
 export function Dialog({
   title,

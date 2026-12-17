@@ -2,6 +2,7 @@
   --ad-ink: #293b36;
   --ad-green: #34745b;
   --ad-muted: #87918c;
+  --ad-task-note-size: 10px;
   --ad-border: #e7ebe6;
   background: #fff;
   color: var(--ad-ink);
@@ -371,7 +372,7 @@
 }
 .ad-task-list small {
   display: block;
-  font-size: 10px;
+  font-size: var(--ad-task-note-size);
   margin-top: 3px;
 }
 .ad-task-icon {

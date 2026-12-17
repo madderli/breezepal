@@ -18,10 +18,9 @@ async function openTasks(page: Page, board: Board) {
     });
   });
   await page.goto("/#home");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   if ((page.viewportSize()?.width || 1440) <= 600)
     await page.getByRole("button", { name: "打开导航" }).click();
-  await page.getByRole("button", { name: "我的任务", exact: true }).click();
+  await page.getByRole("button", { name: "任务中心", exact: true }).click();
   await expect(page.locator(".task-home-top")).toBeVisible();
 }
 
@@ -68,7 +67,7 @@ test("reminder contains tasks and compact statistics align beside the title", as
     page.locator(".task-reminder-bubble .task-pending-section .ad-group"),
   ).toHaveCount(2);
   await expect(
-    page.getByRole("heading", { name: "待完成任务", exact: true }),
+    page.getByRole("heading", { name: "待处理任务", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".task-reminder-count")).toHaveText("2");
   const cardStyle = await page
@@ -116,7 +115,7 @@ test("reminder contains tasks and compact statistics align beside the title", as
   await expect(page).toHaveURL(/#task\/TASK-2026-00001-M$/);
 });
 
-test("completed tasks do not count as leftovers and the reminder updates from server data", async ({
+test("closed tasks do not count as leftovers and the reminder updates from server data", async ({
   page,
 }, info) => {
   await page.clock.setFixedTime(new Date("2026-10-15T06:00:00Z"));
@@ -125,6 +124,7 @@ test("completed tasks do not count as leftovers and the reminder updates from se
   await expect(page.locator(".task-reminder")).toContainText("下午好！");
   board.tasks.forEach((t) => {
     t.status = "completed";
+    t.closedAt = "2026-10-15T06:00:00Z";
   });
   // The board refreshes automatically; there is no manual refresh on landing pages.
   await expect(page.locator(".task-reminder")).toContainText(
@@ -163,7 +163,7 @@ test("empty task board stays positive and statistics filters do not change the r
   await expect(
     page.locator(".task-statistics .ad-metrics > div").first(),
   ).toContainText("0");
-  await page.getByRole("button", { name: "我的任务", exact: true }).click();
+  await page.getByRole("button", { name: "任务中心", exact: true }).click();
   await expect(page.locator(".task-reminder")).toContainText(
     /没有未完成任务|没有遗留任务|待办已经清空|没有需要继续处理的任务/,
   );
@@ -214,7 +214,7 @@ test("primary pages share a compact content origin without duplicate headers or 
   await openTasks(page, boardFixture());
   const tops: number[] = [];
   for (const [label, title] of [
-    ["我的任务", "我的任务"],
+    ["任务中心", "我的任务"],
     ["工作区", "我的工作区"],
     ["技能中心", "我的技能库"],
     ["工作流", "我的工作流"],
@@ -301,7 +301,7 @@ for (const time of ["03:00", "09:00", "12:00", "15:00", "21:00"]) {
           .getByRole("button", { name: "分析统计", exact: true })
           .click();
         await page
-          .getByRole("button", { name: "我的任务", exact: true })
+          .getByRole("button", { name: "任务中心", exact: true })
           .click();
         await expect(page.locator(".task-reminder-message")).toHaveText(
           message,

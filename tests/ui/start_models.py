@@ -5,7 +5,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import uvicorn
-from beivymate.application.web import create_app
+from breezepal.application.web import create_app
 
 
 class Vault:
@@ -40,6 +40,6 @@ if __name__=='__main__':
     model=ThreadingHTTPServer(('127.0.0.1',8002),ModelHandler)
     threading.Thread(target=model.serve_forever,daemon=True).start()
     try:
-        with tempfile.TemporaryDirectory(prefix='beivymate-model-ui-') as directory:
+        with tempfile.TemporaryDirectory(prefix='breezepal-model-ui-') as directory:
             uvicorn.run(create_app(Path(directory),'browser-test-initialization',vault=Vault()),host='127.0.0.1',port=8001,access_log=False)
     finally:model.shutdown();model.server_close()

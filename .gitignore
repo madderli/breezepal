@@ -48,6 +48,7 @@ test-results/
 .vite/
 
 # Local identity/runtime data
+.breezepal/
 .beivymate/
 *.sqlite3
 *.sqlite3-journal

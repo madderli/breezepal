@@ -1,6 +1,6 @@
-# BeivyMate
+# BreezePal
 
-BeIvyMate is an AI Worker Agent.
+BreezePal is an AI Worker Agent.
 
 The system supports role-based AI agents, such as:
 
@@ -29,7 +29,7 @@ The Tester Agent MVP supports:
 ## Project Structure
 
 ```text
-src/beivymate/    Python business services, runtime and local API
+src/breezepal/    Python business services, runtime and local API
 src/frontend/    Browser UI
 resources/       Customer configuration, examples and shipped templates
 tests/           Project tests and validation tools

@@ -1,6 +1,6 @@
 import pytest
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.skill import Skill
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.skill import Skill
 
 # A simple skill used to verify the Skill contract.
 def test_skill_is_abstract() -> None:

@@ -5,8 +5,8 @@ import sqlite3
 from fastapi.testclient import TestClient
 import pytest
 
-from beivymate.application.web import create_app, COOKIE
-from beivymate.identity.service import IdentityService, IdentityError
+from breezepal.application.web import create_app, COOKIE, LEGACY_COOKIE
+from breezepal.identity.service import IdentityService, IdentityError
 
 PASSWORD = 'Test-password-long-123!'
 ORIGIN = {'origin': 'http://127.0.0.1:5173'}
@@ -64,6 +64,52 @@ def test_origin_csrf_role_and_secret_redaction(portal):
     r = client.post('/api/v1/session',json={'username':'tester','password':PASSWORD,'extra':'secret-value'})
     assert r.status_code == 422 and PASSWORD not in r.text and 'secret-value' not in r.text
     assert client.get('/api/v1/session',headers={'host':'evil.example'}).status_code == 400
+
+
+def test_account_can_bind_multiple_roles_but_session_uses_only_the_selected_role(portal):
+    client, _, path = portal
+    initialize(client)
+    route = '/api/v1/session'
+    credentials = {'username': 'tester', 'password': PASSWORD}
+    assert client.post(route, json={**credentials, 'role': 'product'}).status_code == 422
+    tester_csrf = login(client)
+    tester = client.get(route).json()
+    bound = client.put('/api/v1/account/roles', headers=tester_csrf, json={'roles': ['tester', 'product']})
+    assert bound.status_code == 200, bound.text
+    assert bound.json()['role'] == 'tester'
+    assert client.delete(route, headers=tester_csrf).status_code == 200
+    assert [role['id'] for role in client.get(route).json()['loginRoles']] == ['tester', 'product']
+    assert client.post(route, json=credentials).status_code == 422
+    assert client.post(route, json={**credentials, 'role': ['tester', 'product']}).status_code == 422
+
+    response = client.post(route, json={**credentials, 'role': 'product'})
+    assert response.status_code == 200, response.text
+    product = response.json()
+    assert product['user']['id'] == tester['user']['id']
+    assert product['role'] == 'product' and product['roleName'] == '产品经理'
+    assert 'task.execute' not in product['capabilities']
+    product_csrf = {'x-csrf-token': product['csrfToken']}
+    assert client.post('/api/v1/tasks/unknown/runs', headers=product_csrf, json={}).status_code == 403
+    assert client.get('/api/v1/workflow-center').json()['role'] == 'product'
+    assert IdentityService(path / 'identity.sqlite3', 'unused').session(client.cookies.get(COOKIE))['role'] == 'product'
+    assert client.put('/api/v1/account/roles', headers=product_csrf, json={'roles': ['tester']}).status_code == 409
+    assert client.put('/api/v1/account/roles', headers=product_csrf, json={'roles': ['product']}).status_code == 200
+    assert client.post(route, json={**credentials, 'role': 'tester'}).status_code == 422
+
+
+def test_legacy_account_and_session_keep_the_tester_role_after_upgrade(tmp_path):
+    path = tmp_path / 'identity.sqlite3'
+    old = IdentityService(path, 'setup')
+    old.initialize('tester', PASSWORD, '测试人员', 'setup')
+    token = old.login('tester', PASSWORD)
+    previous = old.session(token)
+    with old.db() as db:
+        db.execute('DROP TABLE account_role')
+        db.execute('ALTER TABLE session DROP COLUMN role')
+    migrated = IdentityService(path, 'setup').session(token)
+    assert migrated['role'] == 'tester'
+    assert migrated['user'] == previous['user']
+    assert migrated['csrfToken'] == previous['csrfToken']
 
 
 def test_recovery_rotates_code_and_invalidates_sessions(portal):
@@ -133,7 +179,7 @@ def test_credential_adapter_receives_stable_identity_without_echo(tmp_path):
 
 
 def test_no_plaintext_keyring_fallback(monkeypatch):
-    from beivymate.identity.credentials import CredentialVault
+    from breezepal.identity.credentials import CredentialVault
     monkeypatch.setattr('keyring.get_keyring',lambda:object())
     with pytest.raises(IdentityError) as e:
         CredentialVault().save('user','company','secret')
@@ -151,7 +197,7 @@ def test_name_change_preserves_identity_and_entitlement(portal):
 
 
 def test_entitlement_cannot_grant_unimplemented_features_and_can_expire():
-    from beivymate.identity.access import AccessPolicy
+    from breezepal.identity.access import AccessPolicy
     assert 'task.execute' in AccessPolicy().capabilities(0)
     assert AccessPolicy(expires_at=100).capabilities(100)==['account.manage']
     limited=AccessPolicy(features=frozenset({'workbench.read'}))
@@ -177,7 +223,7 @@ def test_new_password_policy_rejects_weak_passwords(tmp_path, password):
     ('absent', 200), ('success', 200), ('delete_failure', 503), ('read_failure', 503),
 ])
 def test_credential_delete_reports_actual_outcome(tmp_path, monkeypatch, mode, expected_status):
-    from beivymate.identity.credentials import CredentialVault
+    from breezepal.identity.credentials import CredentialVault
     from keyring.errors import PasswordDeleteError
 
     class Backend:
@@ -223,3 +269,42 @@ def test_logout_audit_is_bound_to_authenticated_identity(portal):
         events = db.execute("SELECT actor FROM audit WHERE action='session.logout'").fetchall()
         assert events == [(uid,)]
         assert db.execute('SELECT count(*) FROM session').fetchone()[0] == 0
+
+
+def test_existing_cookie_still_authorizes_and_logs_out(portal):
+    client, app, _ = portal
+    initialize(client)
+    csrf = login(client)
+    token = client.cookies.get(COOKIE)
+    client.cookies.clear()
+    client.cookies.set(LEGACY_COOKIE, token, domain='127.0.0.1', path='/api')
+    assert client.get('/api/v1/session').json()['authenticated']
+    assert client.get('/api/v1/workbench').status_code == 200
+    assert client.delete('/api/v1/session', headers=csrf).status_code == 200
+    assert not app.state.identity.session(token)['authenticated']
+    assert LEGACY_COOKIE not in client.cookies
+
+
+def test_existing_keyring_entries_are_read_and_deleted(monkeypatch):
+    from breezepal.identity.credentials import CredentialVault
+
+    class Backend:
+        entries = {('BeIvyMate', 'owner:service'): 'old-value'}
+
+        def get_password(self, service, account):
+            return self.entries.get((service, account))
+
+        def set_password(self, service, account, secret):
+            self.entries[service, account] = secret
+
+        def delete_password(self, service, account):
+            del self.entries[service, account]
+
+    backend = Backend()
+    monkeypatch.setattr(CredentialVault, '_backend', lambda self: backend)
+    vault = CredentialVault()
+    assert vault.get('owner', 'service') == 'old-value'
+    vault.save('owner', 'service', 'new-value')
+    assert vault.get('owner', 'service') == 'new-value'
+    vault.delete('owner', 'service')
+    assert not backend.entries

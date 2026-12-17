@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from beivymate.agent.tester.skills.requirement_understand import RequirementUnderstandSkill
-from beivymate.configuration.models import TemplateDefinition
-from beivymate.model.artifact.requirement_understanding import UnderstandingArtifact, UnderstandingData
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.llm.models import LLMResponse
+from breezepal.agent.tester.skills.requirement_understand import RequirementUnderstandSkill
+from breezepal.configuration.models import TemplateDefinition
+from breezepal.model.artifact.requirement_understanding import UnderstandingArtifact, UnderstandingData
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.llm.models import LLMResponse
 
 
 def payload():

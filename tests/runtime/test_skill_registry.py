@@ -1,8 +1,8 @@
 import pytest
 
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.skill import Skill
-from beivymate.runtime.skill_registry import SkillRegistry
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.skill import Skill
+from breezepal.runtime.skill_registry import SkillRegistry
 
 class TestSkill(Skill):
     def execute(self, context: AgentContext) -> None:

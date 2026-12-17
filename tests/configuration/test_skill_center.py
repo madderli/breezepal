@@ -1,9 +1,9 @@
 import base64
 from pathlib import Path
 import pytest
-from beivymate.configuration.skill_center import SkillCenter
+from breezepal.configuration.skill_center import SkillCenter
 BUILTIN_SKILLS = Path(__file__).resolve().parents[1] / "fixtures/legacy-resources/skills"
-from beivymate.configuration.skill_package import SkillCatalog
+from breezepal.configuration.skill_package import SkillCatalog
 
 
 def content(identity='notes'):

@@ -2,17 +2,17 @@
 import json
 from pathlib import Path
 from openpyxl import load_workbook
-from beivymate.application.composition import create_tester_agent
-from beivymate.assets.cases import CaseStore
-from beivymate.execution.service import ExecutionService
-from beivymate.model.artifact.requirement_understanding import UnderstandingData
-from beivymate.model.artifact.test_analysis import AnalysisData
-from beivymate.model.artifact.test_design import ProductCatalog
-from beivymate.model.artifact.test_execution import StepObservation
-from beivymate.model.entity.requirement import Requirement
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMResponse
+from breezepal.application.composition import create_tester_agent
+from breezepal.assets.cases import CaseStore
+from breezepal.execution.service import ExecutionService
+from breezepal.model.artifact.requirement_understanding import UnderstandingData
+from breezepal.model.artifact.test_analysis import AnalysisData
+from breezepal.model.artifact.test_design import ProductCatalog
+from breezepal.model.artifact.test_execution import StepObservation
+from breezepal.model.entity.requirement import Requirement
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMResponse
 
 ROOT=Path(__file__).resolve().parents[2]
 
@@ -93,8 +93,8 @@ def test_full_pipeline_three_rounds(tmp_path):
             assert any(d.phase=='review' and d.mode=='auto' for d in state.decisions)
         delivered=AgentContext.restore(state.context).get('test_execution_artifact')
         assert delivered.completed and delivered.deliverables
-        from beivymate.documents.runtime import store_for, owner_for
-        from beivymate.documents.models import DocumentRef
+        from breezepal.documents.runtime import store_for, owner_for
+        from breezepal.documents.models import DocumentRef
         restored_context=AgentContext.restore(state.context)
         refs=restored_context.get('document_outputs')['execute']
         assert set(refs)=={'test_execution','execution_results','defects','execution_history'}

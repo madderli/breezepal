@@ -24,7 +24,7 @@ export default defineConfig({
     {
       command: "npm run dev -- --port 4173 --strictPort",
       cwd: path.join(root, "src/frontend"),
-      env: { BEIVYMATE_API_TARGET: "http://127.0.0.1:8001" },
+      env: { BREEZEPAL_API_TARGET: "http://127.0.0.1:8001" },
       url: "http://127.0.0.1:4173",
       reuseExistingServer: false,
     },

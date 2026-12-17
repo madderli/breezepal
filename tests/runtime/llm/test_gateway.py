@@ -1,12 +1,12 @@
 import pytest
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import (
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import (
     ChatMessage,
     LLMConnectionConfig,
     LLMRequest,
     LLMResponse,
 )
-from beivymate.runtime.llm.providers.ollama import OllamaProvider
+from breezepal.runtime.llm.providers.ollama import OllamaProvider
 
 
 class FakeProvider:

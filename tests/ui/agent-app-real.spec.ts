@@ -1,5 +1,5 @@
 import { test, expect } from "../../src/frontend/node_modules/@playwright/test";
-test("real Agent app: account, default workspace, attachments, copy, configuration and reload", async ({
+test("real Agent app: account, workspace, attachments, copy, configuration and reload", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -17,7 +17,6 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
   await page.getByLabel("用户名", { exact: true }).fill("agent@example.com");
   await page.getByLabel("密码", { exact: true }).fill("Secure-Password-123!");
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await page.getByRole("button", { name: "创建工作区", exact: true }).click();
   await page.getByLabel("工作区标识（简称）", { exact: true }).fill("HIS");
   await page.getByLabel("工作区名称", { exact: true }).fill("医院信息系统");
@@ -25,9 +24,9 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
     .getByRole("dialog")
     .getByRole("button", { name: "创建工作区", exact: true })
     .click();
+  await page.locator(".ps-workspace-row").filter({ hasText: "医院信息系统" }).click();
   await expect(page.locator(".ad-header")).toContainText("医院信息系统");
-  await expect(page.locator(".ad-workspaces")).toContainText("默认");
-  await page.getByLabel("发送给 Ivy").fill("分析支付成功后更新订单的业务规则");
+  await page.getByLabel("发送给 Breela").fill("分析支付成功后更新订单的业务规则");
   await page.getByLabel("上传图片或文字附件").setInputFiles({
     name: "需求.md",
     mimeType: "text/markdown",
@@ -55,14 +54,14 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
   await expect(
     page.getByRole("heading", { name: "真实支付验证（副本）", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "我的任务", exact: true }).click();
+  await page.getByRole("button", { name: "任务中心", exact: true }).click();
   await expect(page.locator(".task-reminder-count")).toHaveText("2");
   await page.getByRole("button", { name: "分析统计", exact: true }).click();
   await expect(page.locator(".ad-metrics")).toContainText("2");
   await page.getByRole("button", { name: "新增工作区", exact: true }).click();
   await form.getByLabel("工作区标识（简称）", { exact: true }).fill("CIS");
   await form.getByLabel("工作区名称", { exact: true }).fill("临床信息系统");
-  await form.getByLabel("设为默认工作区").check();
+  await expect(form.getByText(/默认工作空间/)).toHaveCount(0);
   await form.getByRole("button", { name: "创建工作区", exact: true }).click();
   await page.getByRole("button", { name: "工作区", exact: true }).click();
   const his = page.locator(".wcd-card").filter({
@@ -85,9 +84,9 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
     fullPage: true,
   });
   await cis.getByRole("button", { name: "打开", exact: true }).click();
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "启用工作区", exact: true }).click();
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toBeEnabled();
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "技能中心", exact: true }).click();
   await expect(page.getByRole("heading", { name: "我的技能库" })).toBeVisible();
   await expect(page.locator(".sc-card")).toHaveCount(5);
@@ -108,7 +107,6 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
     ),
   ).toBe(true);
   await page.reload();
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await page.getByRole("button", { name: "技能中心", exact: true }).click();
   await expect(page.locator(".sc-card")).toHaveCount(6);
   await expect(
@@ -147,7 +145,6 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
   expect(imported.ok(), await imported.text()).toBe(true);
   expect((await imported.json()).state).toBe("discovered");
   await page.reload();
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await page.getByRole("button", { name: "技能中心", exact: true }).click();
   const importedCard = page.locator(".sc-card").filter({
     has: page.getByRole("heading", { name: "导入分析验收", exact: true }),
@@ -162,7 +159,6 @@ test("real Agent app: account, default workspace, attachments, copy, configurati
     .click();
   await expect(importedCard.locator(".sc-state")).toHaveText("启用");
   await page.goto("/");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await expect(page.locator(".ad-header")).toContainText("临床信息系统");
   await page.screenshot({
     path: testInfo.outputPath("agent-production.png"),

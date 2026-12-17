@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 const uiEntry =
-  process.env.BEIVYMATE_SKILLS_UI === "1" ? "/?ui=skills" : "/?preview=skills";
+  process.env.BREEZEPAL_SKILLS_UI === "1" ? "/?ui=skills" : "/?preview=skills";
 const entry = (role = "tester") =>
   `---\nid: imported_check\nname: 导入的校验技能\ndescription: 检查需求边界与异常业务规则。\nrole: ${role}\nversion: "1.0.0"\nexecutor: requirement_understand\ninputs:\n  - requirement\n---\n\n# 工作目标\n\n检查所有已知业务规则。\n`;
 test("catalog, builtin read-only, personal copy and publication", async ({
@@ -82,7 +82,7 @@ test("paused skill invalidates existing workflow selection and unpublished skill
   await skill.getByRole("button", { name: "停用", exact: true }).click();
   await expect(skill).toContainText("停用");
   await page.getByRole("button", { name: "工作流", exact: true }).click();
-  if (process.env.BEIVYMATE_SKILLS_UI === "1") {
+  if (process.env.BREEZEPAL_SKILLS_UI === "1") {
     const workflow = page.locator(".wf-card").filter({
       has: page.getByRole("heading", { name: "支付异常验证", exact: true }),
     });

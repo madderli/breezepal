@@ -547,7 +547,7 @@ test("production conversation layout uses API counts and keeps task conversation
   await expect(page.locator(".task-run-column")).toHaveCount(0);
   await expect(page.locator(".stats-grid")).toHaveCount(0);
   await page.screenshot({
-    path: "/tmp/beivymate-production-home.png",
+    path: "/tmp/breezepal-production-home.png",
     fullPage: true,
   });
   await page.route("**/api/v1/conversations/**/messages", (r) =>
@@ -569,7 +569,7 @@ test("production conversation layout uses API counts and keeps task conversation
   const chat = await page.locator(".conversation-inline").boundingBox();
   expect(Math.abs(top!.y - chat!.y)).toBeLessThan(3);
   await page.screenshot({
-    path: "/tmp/beivymate-production-task.png",
+    path: "/tmp/breezepal-production-task.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "返回我的工作" }).click();

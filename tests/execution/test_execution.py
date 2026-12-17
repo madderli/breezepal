@@ -3,9 +3,9 @@ import sys
 from pathlib import Path
 import pytest
 from openpyxl import load_workbook
-from beivymate.execution.service import ExecutionService
-from beivymate.model.artifact.test_design import CaseRevision
-from beivymate.model.artifact.test_execution import ExecutionItem,ExecutionPlan,StepObservation
+from breezepal.execution.service import ExecutionService
+from breezepal.model.artifact.test_design import CaseRevision
+from breezepal.model.artifact.test_execution import ExecutionItem,ExecutionPlan,StepObservation
 
 
 def plan(mode='manual'):
@@ -53,9 +53,9 @@ def test_script_and_mode_authorization(tmp_path):
 
 
 def test_skill_checkpoint_handoff(tmp_path):
-    from beivymate.application.composition import create_tester_agent
-    from beivymate.runtime.context import AgentContext
-    from beivymate.model.entity.requirement import Requirement
+    from breezepal.application.composition import create_tester_agent
+    from breezepal.runtime.context import AgentContext
+    from breezepal.model.entity.requirement import Requirement
     s=ExecutionService(tmp_path/'out','T');p=plan();s.start_round(p)
     a=s.begin(1,p.items[0].id,executor='human');s.record_step(1,a.id,StepObservation(step=1,actual='blocked',result='blocked'));s.finish(1)
     root=Path(__file__).resolve().parents[2]
@@ -81,7 +81,7 @@ def test_defect_link_across_rounds_and_interruption(tmp_path):
     s.reconcile(3,a.id,actor='human',reason='现场已清理，可重新执行')
     b=s.begin(3,p.items[0].id,executor='human')
     assert not b.observations
-    from beivymate.application.execute import load_plan
+    from breezepal.application.execute import load_plan
     assert load_plan(tmp_path/'plan-1.md').items[0].case.number==p.items[0].case.number
 
 
@@ -117,14 +117,14 @@ def test_script_defect_reuse_and_handoff_snapshot(tmp_path):
     assert s.load(2).defects[0].rounds==[1,2]
     assert s.load(1).defects[0].rounds==[1]
     assert s.finish(1).defects[0].rounds==[1]
-    from beivymate.runtime.context import AgentContext
+    from breezepal.runtime.context import AgentContext
     context=AgentContext();context.set('result',s.load(2))
     assert AgentContext.restore(context.snapshot()).get('result').defects[0].number=='Bug-00001'
     assert len(json.loads((tmp_path/'execution-results.json').read_text())['defects'])==1
 
 
 def test_default_plan_template_is_runnable(tmp_path):
-    from beivymate.application.execute import load_plan
+    from breezepal.application.execute import load_plan
     root=Path(__file__).resolve().parents[2]
     p=load_plan(root/'tests/fixtures/legacy-resources/skills/tester/test_execution/templates/zh-CN/DefaultExecutionPlanTemplate.md')
     assert ExecutionService(tmp_path,p.task_id).start_round(p).round_number==1
@@ -133,8 +133,8 @@ def test_default_plan_template_is_runnable(tmp_path):
 
 
 def test_defect_prevalidation_retest_and_auto_review(tmp_path):
-    from beivymate.agent.tester.skills.test_execution import TestExecutionSkill
-    from beivymate.runtime.context import AgentContext
+    from breezepal.agent.tester.skills.test_execution import TestExecutionSkill
+    from breezepal.runtime.context import AgentContext
     s=ExecutionService(tmp_path,'T');p=plan();s.start_round(p)
     a=s.begin(1,p.items[0].id,executor='tester')
     observation=StepObservation(step=1,actual='failure',result='failed')

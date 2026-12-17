@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Brand } from "./components";
+import { AccountAvatar } from "./components";
+import { ProductBrandArtwork } from "./BrandWordmark";
 import "./product-sidebar.css";
 
 type IconName =
+  | "workbench"
   | "tasks"
   | "workspaces"
   | "skills"
@@ -11,7 +13,6 @@ type IconName =
   | "settings"
   | "logout"
   | "chevron"
-  | "down"
   | "close";
 export function SidebarIcon({
   name,
@@ -21,6 +22,9 @@ export function SidebarIcon({
   size?: number;
 }) {
   const paths: Record<IconName, ReactNode> = {
+    workbench: (
+      <path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-7h6v7" />
+    ),
     tasks: (
       <path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17" />
     ),
@@ -56,7 +60,6 @@ export function SidebarIcon({
       </>
     ),
     chevron: <path d="m9 5 7 7-7 7" />,
-    down: <path d="m6 9 6 6 6-6" />,
     close: <path d="m6 6 12 12M18 6 6 18" />,
   };
   return (
@@ -82,7 +85,7 @@ export type SidebarWorkspace = {
   id: string;
   name: string;
   count?: number;
-  isDefault?: boolean;
+  shortName?: string;
 };
 export default function ProductSidebar({
   activePage,
@@ -100,6 +103,7 @@ export default function ProductSidebar({
   logout,
   busy = false,
   canCreate = true,
+  roleLabel,
   roleControl,
   accountLabel,
   accountMenu,
@@ -120,27 +124,18 @@ export default function ProductSidebar({
   logout: () => void;
   busy?: boolean;
   canCreate?: boolean;
+  roleLabel?: string;
   roleControl?: ReactNode;
   accountLabel?: string;
   accountMenu?: ReactNode;
   logoutLabel?: string;
 }) {
   const [expanded, setExpanded] = useState(true);
-  const [roleOpen, setRoleOpen] = useState(false);
   const sidebar = useRef<HTMLElement>(null);
-  const roleWrap = useRef<HTMLDivElement>(null);
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;
   }, [close]);
-  useEffect(() => {
-    if (!roleOpen) return;
-    const dismiss = (e: PointerEvent) => {
-      if (!roleWrap.current?.contains(e.target as Node)) setRoleOpen(false);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [roleOpen]);
   useEffect(() => {
     if (!mobile || !matchMedia("(max-width: 600px)").matches) return;
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -157,9 +152,7 @@ export default function ProductSidebar({
       if ((e.target as HTMLElement).closest("dialog[open]")) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        if (roleWrap.current?.querySelector(".ps-role-menu"))
-          setRoleOpen(false);
-        else closeRef.current();
+        closeRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -203,51 +196,37 @@ export default function ProductSidebar({
         aria-label="产品导航"
       >
         <header className="ps-topbar">
-          <Brand />
-          <div className="ps-role-wrap" ref={roleWrap}>
-            {roleControl || (
-              <>
-                <button
-                  className="ps-role-pill"
-                  aria-label="当前角色：测试工程师"
-                  aria-expanded={roleOpen}
-                  onClick={() => setRoleOpen(!roleOpen)}
-                >
-                  测试工程师
-                  <SidebarIcon name="down" size={12} />
-                </button>
-                {roleOpen && (
-                  <div className="ps-role-menu">
-                    <button
-                      aria-pressed="true"
-                      onClick={() => setRoleOpen(false)}
-                    >
-                      测试工程师
-                    </button>
-                    <button disabled>产品经理 · 后续开放</button>
-                    <button disabled>开发工程师 · 后续开放</button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          <ProductBrandArtwork variant="dark" />
+          {(roleControl || roleLabel) && (
+            <div className="ps-role-wrap">
+              {roleControl || <span className="ps-role-pill" title="当前角色">{roleLabel}</span>}
+            </div>
+          )}
           <button className="ps-close" aria-label="关闭导航" onClick={close}>
             <SidebarIcon name="close" size={18} />
           </button>
         </header>
         <nav className="ps-scroll" aria-label="主导航">
-          <section aria-labelledby="ps-workbench-heading">
+          <section className="ps-workbench" aria-labelledby="ps-workbench-heading">
             <div className="ps-section-heading" id="ps-workbench-heading">
-              工作台
+              工作区
             </div>
             <button
+              className={`ps-nav-item ${activePage === "workbench" ? "active" : ""}`}
+              aria-current={activePage === "workbench" ? "page" : undefined}
+              onClick={() => navigate("workbench")}
+            >
+              <SidebarIcon name="workbench" />
+              <span>我的工作台</span>
+            </button>
+            <button
               className={`ps-nav-item ${activePage === "home" ? "active" : ""}`}
-              aria-label="我的任务"
+              aria-label="任务中心"
               aria-current={activePage === "home" ? "page" : undefined}
               onClick={() => navigate("home")}
             >
               <SidebarIcon name="tasks" />
-              <span>我的任务</span>
+              <span>任务中心</span>
               {taskCount !== undefined && (
                 <span className="ps-count" aria-hidden="true">
                   {taskCount}
@@ -259,16 +238,16 @@ export default function ProductSidebar({
             >
               <button
                 className="ps-nav-item"
-                aria-label="工作区"
+                aria-label="工作空间"
                 aria-current={activePage === "workspaces" ? "page" : undefined}
                 onClick={() => navigate("workspaces")}
               >
                 <SidebarIcon name="workspaces" />
-                <span>工作区</span>
+                <span>工作空间</span>
               </button>
               <button
                 className={`ps-workspace-toggle ${expanded ? "expanded" : ""}`}
-                aria-label={expanded ? "收起工作区列表" : "展开工作区列表"}
+                aria-label={expanded ? "收起工作空间列表" : "展开工作空间列表"}
                 aria-expanded={expanded}
                 aria-controls="ps-workspace-list"
                 onClick={() => setExpanded(!expanded)}
@@ -291,27 +270,26 @@ export default function ProductSidebar({
                 >
                   <span className="ps-status-dot" />
                   <span className="ps-workspace-name">
-                    {w.id}{" "}
+                    {w.shortName ?? w.id}{" "}
                     {w.count !== undefined && (
                       <span className="ps-workspace-count">({w.count})</span>
                     )}
                   </span>
-                  {w.isDefault && <span className="ps-default">默认</span>}
                   <SidebarIcon name="chevron" size={14} />
                 </button>
               ))}
               {newWorkspace && (
                 <button
                   className="ps-new-workspace"
-                  aria-label="新增工作区"
+                  aria-label="新增工作空间"
                   disabled={!canCreate}
                   onClick={newWorkspace}
                 >
-                  ＋ 新建工作区
+                  ＋ 新建工作空间
                 </button>
               )}
               {!workspaces.length && (
-                <p className="ps-workspace-empty">还没有工作区</p>
+                <p className="ps-workspace-empty">还没有工作空间</p>
               )}
             </div>
           </section>
@@ -346,7 +324,7 @@ export default function ProductSidebar({
             aria-label={accountLabel}
             title="个人账户"
           >
-            <span className="ps-avatar">{userName.slice(0, 1)}</span>
+            <AccountAvatar name={userName} />
             <span className="ps-account-copy">
               <strong>{userName}</strong>
               <small>个人账户</small>

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.markdown.metadata import (
+from breezepal.markdown.metadata import (
     parse_markdown,
     parse_scalar,
     read_markdown,

@@ -1,4 +1,4 @@
-from beivymate.runtime.context import AgentContext
+from breezepal.runtime.context import AgentContext
 
 def test_context_set_and_get() -> None:
     context = AgentContext()
@@ -30,7 +30,7 @@ def test_context_default_value() -> None:
 def test_context_contains() -> None:
     context = AgentContext()
 
-    context.set("name", "BeivyMate")
+    context.set("name", "BreezePal")
 
     assert context.has("name")
     assert not context.has("missing")

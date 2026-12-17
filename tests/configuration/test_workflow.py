@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from beivymate.configuration.loader import load_workflow_definition
-from beivymate.configuration.models import WorkflowDefinition
+from breezepal.configuration.loader import load_workflow_definition
+from breezepal.configuration.models import WorkflowDefinition
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

@@ -1,4 +1,4 @@
-import beivymate.model.relation.feature_test_case as feature_test_case_relation
+import breezepal.model.relation.feature_test_case as feature_test_case_relation
 
 def test_feature_test_case_relation():
     relation = feature_test_case_relation.FeatureTestCaseRelation(

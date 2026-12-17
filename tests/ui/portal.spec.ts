@@ -228,7 +228,7 @@ test("real local account initialization, refresh, logout and recovery", async ({
     .click();
   await expect(page.locator(".task-row")).toHaveCount(0);
   const cookie = (await page.context().cookies()).find(
-    (c) => c.name === "beivymate_session",
+    (c) => c.name === "breezepal_session",
   )!;
   expect(cookie.httpOnly).toBe(true);
   expect(cookie.sameSite).toBe("Strict");

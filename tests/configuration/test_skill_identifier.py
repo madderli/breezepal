@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from beivymate.configuration.skill_identifier import english_identifier
+from breezepal.configuration.skill_identifier import english_identifier
 
 
 @pytest.mark.parametrize(('name', 'expected'), [

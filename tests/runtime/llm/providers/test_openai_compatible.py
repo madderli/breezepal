@@ -1,8 +1,8 @@
 import json
 from urllib.error import HTTPError
 import pytest
-from beivymate.runtime.llm.models import LLMConnectionConfig, LLMRequest, ChatMessage
-from beivymate.runtime.llm.providers.openai_compatible import OpenAICompatibleProvider
+from breezepal.runtime.llm.models import LLMConnectionConfig, LLMRequest, ChatMessage
+from breezepal.runtime.llm.providers.openai_compatible import OpenAICompatibleProvider
 
 
 def request():
@@ -41,7 +41,7 @@ def test_retry_bound_and_error_redaction(monkeypatch,status,attempts):
         except HTTPError as exc:
             raise RuntimeError('test-secret remote payload') from exc
     monkeypatch.setattr(provider.transport,'post_json',post)
-    monkeypatch.setattr('beivymate.runtime.llm.providers.openai_compatible.time.sleep',lambda _:None)
+    monkeypatch.setattr('breezepal.runtime.llm.providers.openai_compatible.time.sleep',lambda _:None)
     with pytest.raises(RuntimeError) as error: provider.chat(request())
     assert len(calls)==attempts and 'test-secret' not in str(error.value)
 
@@ -54,7 +54,7 @@ def test_truncation_not_accepted_or_retried(monkeypatch):
 
 
 def test_gateway_requires_environment_key(monkeypatch):
-    from beivymate.application.app import create_gateway
+    from breezepal.application.app import create_gateway
     monkeypatch.delenv('TEST_CLOUD_KEY',raising=False)
     with pytest.raises(ValueError,match='API key'):
         create_gateway('openai_compatible','https://example.test',10,api_key_env='TEST_CLOUD_KEY')
@@ -63,8 +63,8 @@ def test_gateway_requires_environment_key(monkeypatch):
 @pytest.mark.llm
 def test_cloud_schema_generation():
     import os
-    from beivymate.application.app import create_gateway, MODEL_PATH
-    from beivymate.configuration.loader import load_model_definition
+    from breezepal.application.app import create_gateway, MODEL_PATH
+    from breezepal.configuration.loader import load_model_definition
     config=load_model_definition(MODEL_PATH)
     if not os.environ.get(config.api_key_env):
         pytest.skip('Set GROQ_API_KEY to enable cloud validation')

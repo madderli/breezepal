@@ -1,7 +1,8 @@
 """Add requested local UI sample tasks through PortalService; safe to rerun."""
 from pathlib import Path
 from collections import defaultdict
-from beivymate.portal.service import PortalService
+from breezepal.foundation.paths import data_directory
+from breezepal.portal.service import PortalService
 
 
 def populate(root: Path):
@@ -45,4 +46,4 @@ def populate(root: Path):
 
 
 if __name__ == '__main__':
-    populate(Path.home() / '.beivymate')
+    populate(data_directory())

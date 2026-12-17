@@ -2,7 +2,7 @@ from pathlib import Path
 
 from reportlab.pdfgen import canvas
 
-from beivymate.knowledge.discovery import (
+from breezepal.knowledge.discovery import (
     KnowledgeDiscovery,
 )
 

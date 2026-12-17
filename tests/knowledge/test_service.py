@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from beivymate.knowledge.models import KnowledgeQuery
-from beivymate.knowledge.service import KnowledgeService
+from breezepal.knowledge.models import KnowledgeQuery
+from breezepal.knowledge.service import KnowledgeService
 
 
 def test_service_loads_all_knowledge(tmp_path: Path):

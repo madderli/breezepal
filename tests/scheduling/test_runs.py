@@ -3,12 +3,12 @@ import time
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
-from beivymate.application.web import create_app
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import LLMResponse
-from beivymate.model.artifact.requirement_understanding import UnderstandingData
-from beivymate.model.artifact.test_analysis import AnalysisData
-from beivymate.runtime.checkpoint import Checkpoint
+from breezepal.application.web import create_app
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import LLMResponse
+from breezepal.model.artifact.requirement_understanding import UnderstandingData
+from breezepal.model.artifact.test_analysis import AnalysisData
+from breezepal.runtime.checkpoint import Checkpoint
 
 class Provider:
     def __init__(self): self.calls = 0
@@ -26,8 +26,8 @@ def app(tmp_path, monkeypatch):
         value = LLMGateway(provider)
         value.configuration_binding = dict(provider='ollama', base_url='http://offline', timeout=1)
         return value
-    monkeypatch.setattr('beivymate.application.run_inputs.create_gateway', gateway)
-    monkeypatch.setattr('beivymate.application.app.create_gateway', gateway)
+    monkeypatch.setattr('breezepal.application.run_inputs.create_gateway', gateway)
+    monkeypatch.setattr('breezepal.application.app.create_gateway', gateway)
     app = create_app(tmp_path, 'setup', worker_enabled=False, builtin_skill_root=Path(__file__).resolve().parents[2] / 'tests/fixtures/legacy-resources/skills')
     app.state.provider = provider
     return app
@@ -38,11 +38,11 @@ def client(app):
         assert c.post('/api/v1/account/initialize', json={'username':'tester','name':'测试员','password':'Secure-Password-123!','setupToken':'setup'}).status_code == 201
         login = c.post('/api/v1/session', json={'username':'tester','password':'Secure-Password-123!'}).json()
         c.headers['x-csrf-token'] = login['csrfToken']
-        c.post('/api/v1/workspaces', json={'id':'product','name':'产品'})
+        assert c.post('/api/v1/workspaces', json={'shortName': 'PROD', 'name': '产品'}).status_code == 201
         yield c
 
 def task(c, key='task'):
-    response = c.post('/api/v1/tasks', data={'title':'支付需求', 'workspace':'product', 'workflow':'m6_test_analysis',
+    response = c.post('/api/v1/tasks', data={'title':'支付需求', 'workspace':c.get('/api/v1/workbench').json()['workspaces'][0]['id'], 'workflow':'m6_test_analysis',
         'description':'支付成功更新订单', 'version':'1'}, headers={'idempotency-key':key})
     assert response.status_code == 201, response.text
     return next(t for t in c.get('/api/v1/workbench').json()['tasks'] if t['id'] == response.json()['id'])
@@ -130,12 +130,12 @@ def test_owner_boundary_and_workspace_queue(client, app):
     t = task(client); run = prepare(client, t)
     command(client, run, 'start')
     ws = client.get('/api/v1/workbench').json()['workspaces'][0]
-    assert client.patch('/api/v1/workspaces/product',json={'expectedRevision':ws['revision'],'paused':True}).status_code == 409
+    assert client.patch(f"/api/v1/workspaces/{ws['id']}",json={'expectedRevision':ws['revision'],'paused':True}).status_code == 409
     # Existing paused data still prevents dispatch, even though new pauses are guarded.
     with app.state.portal.db() as db:
-        db.execute("UPDATE entity SET status='paused' WHERE id='product'")
+        db.execute("UPDATE entity SET status='paused' WHERE id=?", (ws["id"],))
     assert not app.state.runs.tick()
-    from beivymate.identity.service import IdentityError
+    from breezepal.identity.service import IdentityError
     with pytest.raises(IdentityError):
         app.state.runs.detail('another-user', run)
     assert app.state.runs.notifications('another-user') == []
@@ -174,7 +174,7 @@ def test_safe_pause_during_model_call_and_restart_waiting_review(client, app):
     finally:
         release.set(); worker.join(5)
     assert client.get('/api/v1/runs/'+run).json()['status'] == 'paused'
-    from beivymate.scheduling.service import RunService
+    from breezepal.scheduling.service import RunService
     old = app.state.runs
     restored = RunService(old.root, old.portal, old.prepare, old.restore)
     restored.recover()
@@ -190,7 +190,7 @@ def test_directory_precedence_conflicts_and_frozen_root(client, app, tmp_path):
     assert client.put('/api/v1/preferences/output',json={**prefs,'outputDirectory':personal}).status_code == 200
     assert client.put('/api/v1/preferences/output',json={**prefs,'outputDirectory':personal}).status_code == 409
     ws = client.get('/api/v1/workbench').json()['workspaces'][0]
-    client.patch('/api/v1/workspaces/product',json={'expectedRevision':ws['revision'],'outputDirectory':str(tmp_path/'workspace')})
+    client.patch(f"/api/v1/workspaces/{ws['id']}",json={'expectedRevision':ws['revision'],'outputDirectory':str(tmp_path/'workspace')})
     t = task(client)
     client.patch('/api/v1/tasks/'+t['id'],json={'expectedRevision':t['revision'],'outputDirectory':str(tmp_path/'task')})
     t = client.get('/api/v1/workbench').json()['tasks'][0]
@@ -249,7 +249,7 @@ def test_restart_does_not_apply_an_already_persisted_approval_twice(client, app)
     detail = client.get('/api/v1/runs/'+run).json()
     command(client, run, 'approved', subjectHash=detail['subjectHash'])
     state = Checkpoint.load(app.state.runs.path(run))
-    from beivymate.runtime.checkpoint import Decision
+    from breezepal.runtime.checkpoint import Decision
     owner = client.get('/api/v1/session').json()['user']['id']
     subject = detail['reviewSubject']
     state.decisions.append(Decision(step_id='understand',phase='review',decision='approved',

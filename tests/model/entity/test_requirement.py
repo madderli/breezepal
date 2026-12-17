@@ -1,4 +1,4 @@
-from beivymate.model.entity.requirement import Requirement
+from breezepal.model.entity.requirement import Requirement
 
 def test_requirement():
     requirement_data = {

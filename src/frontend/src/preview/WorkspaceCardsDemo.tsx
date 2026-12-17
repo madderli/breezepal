@@ -24,14 +24,11 @@ const initialWorkspaces: CardWorkspace[] = [
     name: "医院挂号、收费与医保业务协同工作区",
     description:
       "围绕挂号、收费、医保结算和跨产品数据一致性，统一管理业务验证、需求资料与项目协作。",
-    products: ["HIS · 医院信息系统", "CIS · 临床信息系统"],
-    projects: ["市一院 · 智慧医院建设"],
     directories: [
       "/knowledge/hospital/requirements",
       "/knowledge/hospital/product-guides",
       "/knowledge/hospital/insurance",
     ],
-    isDefault: true,
     enabled: true,
     pending: [
       { name: "医保结算异常场景验证", status: "待执行", related: false },
@@ -48,13 +45,10 @@ const initialWorkspaces: CardWorkspace[] = [
     id: "CIS",
     name: "临床业务工作区",
     description: "连接门诊与住院诊疗流程，持续推进医嘱、病历与临床业务验证。",
-    products: ["CIS · 临床信息系统"],
-    projects: ["市二院 · 门诊升级", "市三院 · 住院改造"],
     directories: [
       "/knowledge/clinical/requirements",
       "/knowledge/clinical/guides",
     ],
-    isDefault: false,
     enabled: true,
     pending: [
       { name: "住院医嘱审核流程验证", status: "待执行", related: false },
@@ -66,10 +60,7 @@ const initialWorkspaces: CardWorkspace[] = [
     id: "LIS",
     name: "检验业务工作区",
     description: "管理检验申请、标本流转和报告复核的业务资料与验证工作。",
-    products: ["LIS · 检验信息系统"],
-    projects: ["市一院 · 智慧医院建设"],
     directories: ["/knowledge/laboratory"],
-    isDefault: false,
     enabled: true,
     pending: [],
   },
@@ -78,10 +69,7 @@ const initialWorkspaces: CardWorkspace[] = [
     id: "EDIS",
     name: "急诊业务工作区",
     description: "围绕急诊分诊与绿色通道开展业务验证，当前阶段的任务均已关闭。",
-    products: ["EDIS · 急诊信息系统"],
-    projects: [],
     directories: ["/knowledge/emergency"],
-    isDefault: false,
     enabled: false,
     pending: [],
   },
@@ -266,14 +254,9 @@ export default function WorkspaceCardsDemo() {
                 enabled: previous?.enabled ?? true,
                 pending: previous?.pending ?? [],
               };
-              const next = previous
+              return previous
                 ? old.map((w) => (w.key === value.key ? updated : w))
                 : [...old, updated];
-              return next.map((w) =>
-                value.isDefault && w.key !== value.key
-                  ? { ...w, isDefault: false }
-                  : w,
-              );
             });
             setEditor(null);
             setNotice(`${value.id} 工作区已保存。`);

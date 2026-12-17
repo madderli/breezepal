@@ -60,6 +60,8 @@ export type ConversationOperation = {
   message?: string;
 };
 export type Task = {
+  products?: string[];
+  projects?: string[];
   createdAt?: string;
   outputDirectory?: string;
   configPath?: string;
@@ -87,9 +89,14 @@ export type Task = {
   history: string[];
   revision: string;
   attachments?: Attachment[];
+  closedAt?: string | null;
   allowedActions: string[];
 };
+export const needsTaskAttention = (task: Task) => !task.closedAt;
 export type Workspace = {
+  shortName?: string;
+  knowledgeSourceIds?: string[];
+  knowledgeSources?: { id: string; name: string }[];
   description?: string;
   products?: string[];
   projects?: string[];
@@ -116,6 +123,8 @@ export type ModelConnection = {
   name: string;
   capabilities: string[];
 };
+export type LoginRole = "tester" | "product";
+type LoginRoleOption = { id: LoginRole; name: string };
 export type Session = {
   needsInitialization?: boolean;
   entitlement?: {
@@ -124,12 +133,15 @@ export type Session = {
     expiresAt: number | null;
   };
   authenticated: boolean;
+  role?: LoginRole;
+  roleName?: string;
+  loginRoles?: LoginRoleOption[];
+  availableRoles?: LoginRoleOption[];
   user?: { id: string; name: string };
   csrfToken?: string;
   capabilities: string[];
 };
 export type Board = {
-  defaultWorkspace?: string;
   workspaces: Workspace[];
   tasks: Task[];
   workflows: Workflow[];
@@ -149,6 +161,7 @@ export type Message = {
   role: "user" | "assistant";
   text: string;
   model?: string;
+  createdAt?: string;
 };
 export const emptyBoard = (): Board => ({
   workspaces: [],

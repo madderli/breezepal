@@ -1,7 +1,7 @@
 from pathlib import Path
 from fastapi.testclient import TestClient
-from beivymate.application.web import create_app
-from beivymate.documents.models import DocumentOrigin,OutputPolicy
+from breezepal.application.web import create_app
+from breezepal.documents.models import DocumentOrigin,OutputPolicy
 
 
 def test_authenticated_document_edits_and_template_conflicts(tmp_path):
@@ -21,6 +21,11 @@ def test_authenticated_document_edits_and_template_conflicts(tmp_path):
         assert result.status_code==200,result.text
         assert c.post('/api/v1/documents/actions',json={'action':'edit','ref':ref.model_dump(),'content':'lost update'}).status_code==409
         assert len(c.get(f'/api/v1/documents/{ref.id}/history').json()['items'])==2
+        report=app.state.documents.create(owner,OutputPolicy(id='test_report',filename='report.md'),origin,b'# test report')
+        reports=c.get('/api/v1/documents',params={'output':'test_report'}).json()['items']
+        assert [item['ref']['id'] for item in reports]==[report.id]
+        assert reports[0]['revisionCreatedAt']
+        assert c.get(f'/api/v1/documents/{report.id}/text',params={'revision':report.revision,'sha256':report.sha256}).json()['content']=='# test report'
         templates=c.get('/api/v1/configuration/skills/test_analysis/templates').json()['items'];template=templates[0]
         body={key:template[key] for key in ('name','revision','content')}
         assert c.put('/api/v1/configuration/skills/test_analysis/templates',json=body).status_code==403

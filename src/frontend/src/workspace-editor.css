@@ -101,13 +101,6 @@
   color: #44775c;
   background: #edf3e8;
 }
-.wsd-default-badge {
-  font-size: 10px;
-  color: #557b57;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: #f0f5ea;
-}
 .wsd-workspace-grid h2 {
   font-size: 17px;
   font-weight: 600;
@@ -169,14 +162,14 @@
   max-height: calc(100dvh - 126px);
 }
 .wsd-form-scroll {
-  padding: 0 30px 24px;
+  padding: 0 30px 14px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 .wsd-intro {
   font-size: 12px;
   color: #8b9684;
-  margin: 14px 0 22px;
+  margin: 10px 0 12px;
 }
 .wsd-fields {
   border: 0;
@@ -185,7 +178,7 @@
   min-width: 0;
 }
 .wsd-section {
-  margin-bottom: 24px;
+  margin-bottom: 14px;
 }
 .wsd-section h3 {
   font-size: 13px;
@@ -193,7 +186,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 0 0 14px;
+  margin: 0 0 8px;
 }
 .wsd-section h3 > span {
   background: #edf3e8;
@@ -206,20 +199,20 @@
   place-items: center;
 }
 .wsd-section-description {
-  margin: -5px 0 12px;
+  margin: 8px 0;
   color: #909a88;
   font-size: 11px;
 }
 .wsd-basics {
   display: grid;
-  grid-template-columns: 1fr 1.8fr;
+  grid-template-columns: minmax(120px, 144px) minmax(0, 1fr);
   gap: 16px;
 }
 .wsd-dialog label {
   font-size: 12px;
   color: #52664f;
   display: block;
-  margin: 0 0 13px;
+  margin: 0 0 8px;
 }
 
 .wsd-dialog input:not([type="checkbox"]),
@@ -347,15 +340,28 @@
 .wsd-directory > svg {
   flex-shrink: 0;
 }
-.wsd-dialog .wsd-directory input {
+.wsd-dialog .wsd-directory > input:not([type="checkbox"]) {
   margin: 0;
   border: 0;
-  padding-left: 0;
+  border-radius: 0;
+  padding: 8px 2px;
+  flex: 1 1 0;
+  width: auto;
   min-width: 0;
   font-size: 12px;
   background: transparent;
 }
+.wsd-dialog .wsd-directory > input:not([type="checkbox"]):focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.wsd-directory:has(> input:focus) {
+  border-color: #56826a;
+  outline: 1px solid #56826a;
+}
 .wsd-directory button {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
   color: #9aa58d;
@@ -368,27 +374,6 @@
   padding: 7px 12px;
   border-radius: 7px;
   font-size: 11px !important;
-}
-.wsd-dialog .wsd-default {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 16px;
-  background: #f4f7ef;
-  border: 1px solid #e5ebdd;
-  border-radius: 10px;
-  margin: 4px 0 0;
-}
-.wsd-default > input {
-  margin-top: 3px !important;
-}
-.wsd-default strong {
-  font-size: 12px;
-  font-weight: 500;
-}
-.wsd-default small {
-  margin-top: 3px;
-  font-size: 11px;
 }
 .wsd-form-footer {
   flex-shrink: 0;
@@ -538,3 +523,165 @@
   }
 }
 
+
+html:has(.wsd-dialog[open]) {
+  overflow: hidden;
+}
+.wsd-dialog,
+.wsd-form-scroll {
+  overscroll-behavior: contain;
+}
+.wsd-knowledge-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid #dfe6d8;
+}
+.wsd-dialog .wsd-knowledge-tabs button {
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: #536650;
+}
+.wsd-dialog .wsd-knowledge-tabs button[aria-selected="true"] {
+  border-bottom-color: #578267;
+  background: #edf3e8;
+  color: #38684f;
+}
+.wsd-knowledge-panel {
+  padding-top: 8px;
+}
+.wsd-knowledge-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.wsd-dialog .wsd-knowledge-search input {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.wsd-knowledge-search small {
+  white-space: nowrap;
+}
+.wsd-knowledge-hint {
+  display: block;
+  margin-bottom: 5px;
+}
+.wsd-knowledge-options,
+.wsd-knowledge-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wsd-knowledge-options {
+  max-height: 192px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dfe6d8;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.wsd-knowledge-children {
+  margin-left: 10px;
+  padding-left: 12px;
+  border-left: 1px solid #dfe6d8;
+}
+.wsd-knowledge-choice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+}
+.wsd-dialog .wsd-knowledge-choice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.wsd-dialog .wsd-knowledge-expand,
+.wsd-dialog .wsd-selected-knowledge button {
+  border: 0;
+  padding: 4px;
+  color: #56765c;
+  background: transparent;
+}
+.wsd-dialog .wsd-knowledge-expand {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+}
+.wsd-dialog .wsd-knowledge-expand:hover:not(:disabled) {
+  background: #edf3e8;
+}
+.wsd-knowledge-expand[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.wsd-selected-knowledge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.wsd-selected-knowledge li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #edf3e8;
+  overflow-wrap: anywhere;
+}
+
+.wsd-basics > label,
+.wsd-short-name-heading {
+  line-height: 20px;
+}
+.wsd-basics input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  height: 40px;
+}
+.wsd-short-name-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wsd-short-name-heading label {
+  margin: 0;
+}
+.wsd-short-name-help {
+  position: relative;
+}
+.wsd-short-name-help summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  color: #65815f;
+}
+.wsd-short-name-help summary::-webkit-details-marker {
+  display: none;
+}
+.wsd-short-name-help p {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: -95px;
+  width: 200px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #dfe6d8;
+  border-radius: 8px;
+  background: white;
+  font-size: 12px;
+}
+.wsd-section h4 {
+  margin: 10px 0 5px;
+  font-size: 12px;
+}

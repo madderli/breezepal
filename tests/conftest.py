@@ -39,4 +39,4 @@ def offline_by_default(request, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_customer_data(tmp_path, monkeypatch):
-    monkeypatch.setenv('BEIVYMATE_DATA_DIR', str(tmp_path / 'customer-data'))
+    monkeypatch.setenv('BREEZEPAL_DATA_DIR', str(tmp_path / 'customer-data'))

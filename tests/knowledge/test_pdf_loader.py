@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from reportlab.pdfgen import canvas
 
-from beivymate.knowledge.loaders.pdf import (
+from breezepal.knowledge.loaders.pdf import (
     PdfKnowledgeLoader,
 )
 

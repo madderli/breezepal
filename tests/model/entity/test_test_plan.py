@@ -1,4 +1,4 @@
-from beivymate.model.entity.test_plan import TestPlan
+from breezepal.model.entity.test_plan import TestPlan
 
 def test_test_plan():
     test_plan_data = {

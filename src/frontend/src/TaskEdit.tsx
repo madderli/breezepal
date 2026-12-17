@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Dialog } from "./components";
 import { request } from "./api";
+import { readTaskScope, TaskScopeFields } from "./TaskScopeFields";
 import type { Task, Workflow } from "./model";
 
 export function TaskEdit({
@@ -28,14 +29,16 @@ export function TaskEdit({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
-          const data = Object.fromEntries(new FormData(e.currentTarget));
+          const data = new FormData(e.currentTarget);
+          const scope = readTaskScope(data);
           setBusy(true);
           setError("");
           try {
             await request(`/tasks/${encodeURIComponent(task.id)}`, {
               method: "PATCH",
               body: JSON.stringify({
-                ...data,
+                ...Object.fromEntries(data),
+                ...scope,
                 expectedRevision: task.revision,
               }),
             });
@@ -49,13 +52,14 @@ export function TaskEdit({
         }}
       >
         <p>
-          当前修改只用于后续新运行，不影响已有运行快照。关联任务可分别配置；标识和工作区归属保持不变。
+          当前修改只用于后续新运行，不影响已有运行快照。关联任务可分别配置；标识和工作空间归属保持不变。
         </p>
         <fieldset disabled={busy}>
           <label>
             任务名称
             <input name="title" defaultValue={task.title} />
           </label>
+          <TaskScopeFields task={task} />
           <label>
             需求与工作目标
             <textarea name="description" defaultValue={task.description} />
@@ -105,9 +109,10 @@ export function TaskEdit({
             分析策略
             <select
               name="analysisStrategy"
-              defaultValue={task.analysisStrategy || "standard"}
+              defaultValue={task.analysisStrategy || "inherit"}
             >
               <option value="simple">简要</option>
+              <option value="inherit">使用工作流或技能设置</option>
               <option value="standard">标准</option>
               <option value="deep">深入</option>
             </select>
@@ -130,7 +135,7 @@ export function TaskEdit({
             <input
               name="outputDirectory"
               defaultValue={task.outputDirectory}
-              placeholder="留空继承工作区或个人设置"
+              placeholder="留空继承工作空间或个人设置"
             />
           </label>
           <label>

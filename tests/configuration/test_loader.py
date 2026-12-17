@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from beivymate.configuration.loader import (
+from breezepal.configuration.loader import (
     load_model_definition,
 )
 

@@ -1,6 +1,6 @@
-from beivymate.application import app
-from beivymate.runtime.llm.gateway import LLMGateway
-from beivymate.runtime.llm.models import (
+from breezepal.application import app
+from breezepal.runtime.llm.gateway import LLMGateway
+from breezepal.runtime.llm.models import (
     LLMRequest,
     LLMResponse,
 )
@@ -41,7 +41,7 @@ def test_main(
 
     from functools import partial
     from pathlib import Path
-    from beivymate.application import composition
+    from breezepal.application import composition
     monkeypatch.setattr(app, 'create_tester_agent', partial(composition.create_tester_agent,
            builtin_skill_root=Path(__file__).resolve().parents[1]/'fixtures/legacy-resources/skills'),
        )

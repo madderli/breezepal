@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
-from beivymate.assets.cases import CaseStore
-from beivymate.assets.excel import ExcelExporter, DEFAULT_MAPPING
-from beivymate.model.artifact.test_design import ProductCatalog, CaseProposal
+from breezepal.assets.cases import CaseStore
+from breezepal.assets.excel import ExcelExporter, DEFAULT_MAPPING
+from breezepal.model.artifact.test_design import ProductCatalog, CaseProposal
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT/'tests/fixtures/legacy-resources/skills/tester/test_design/templates/DefaultTestCaseTemplate.xlsx'
@@ -76,7 +76,7 @@ def test_excel_customer_mapping_steps_and_literal_text(tmp_path):
 
 
 def test_automation_linkage_has_evidence_and_revision_history(tmp_path):
-    from beivymate.runtime.memory import EvidenceReference
+    from breezepal.runtime.memory import EvidenceReference
     store=CaseStore(tmp_path/'cases.db',catalog())
     first=store.apply_batch([proposal()],design_id='d',actor='a',maintainer='m')[0]
     evidence=tmp_path/'verification.txt'; evidence.write_text('script verified against case revision 1')

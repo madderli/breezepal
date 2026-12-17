@@ -18,15 +18,14 @@ async function openApp(page: Page, many = false) {
       json: path.endsWith("/session")
         ? session
         : path.endsWith("/workbench")
-          ? { ...board, defaultWorkspace: board.workspaces[0].id }
+          ? board
           : [],
     });
   });
   await page.goto("/#home");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   if ((page.viewportSize()?.width || 1440) <= 600)
     await page.getByRole("button", { name: "打开导航" }).click();
-  await page.getByRole("button", { name: "我的任务", exact: true }).click();
+  await page.getByRole("button", { name: "任务中心", exact: true }).click();
   return board;
 }
 
@@ -35,8 +34,8 @@ test("sidebar groups workbench and tools with exact attachment icon sizes", asyn
 }, info) => {
   const board = await openApp(page);
   const sidebar = page.locator(".product-sidebar");
-  await expect(sidebar.getByRole("region", { name: "工作台" })).toContainText(
-    "我的任务",
+  await expect(sidebar.getByRole("region", { name: "工作区" })).toContainText(
+    "任务中心",
   );
   const tools = sidebar.getByRole("region", {
     name: "工具",
@@ -53,11 +52,8 @@ test("sidebar groups workbench and tools with exact attachment icon sizes", asyn
   await expect(
     sidebar.locator('.ps-tool-item [data-sidebar-icon="skills"]'),
   ).toHaveAttribute("width", "18");
-  expect(
-    await sidebar
-      .locator(".brand-icon")
-      .evaluate((el) => getComputedStyle(el).width),
-  ).toBe("28px");
+  await expect(sidebar.getByRole("img", { name: "BreezePal" }))
+    .toHaveAttribute("src", "/breezepal-brand-dark.png");
   await expect(sidebar.locator(".ps-account-bar")).toContainText(
     session.user!.name,
   );
@@ -79,7 +75,7 @@ test("workspace list collapses independently and navigation uses real workspace 
   await expect(sidebar.locator(".ps-workspace-row")).toHaveCount(
     board.workspaces.length,
   );
-  await expect(sidebar.locator(".ps-default")).toHaveText("默认");
+  await expect(sidebar.locator(".ps-default")).toHaveCount(0);
   await sidebar.getByRole("button", { name: "收起工作区列表" }).click();
   await expect(sidebar.locator(".ps-workspaces")).toBeHidden();
   await sidebar.getByRole("button", { name: "展开工作区列表" }).click();
@@ -126,13 +122,7 @@ test("mobile drawer matches the attachment, closes with Escape, and restores foc
     true,
   );
   await page.screenshot({ path: info.outputPath("sidebar-mobile.png") });
-  await sidebar.getByRole("button", { name: "当前角色：测试工程师" }).click();
-  await expect(
-    sidebar.getByRole("button", { name: "产品经理 · 后续开放" }),
-  ).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(sidebar.locator(".ps-role-menu")).toHaveCount(0);
-  await expect(sidebar).toBeVisible();
+  await expect(sidebar.locator(".ps-role-pill")).toHaveText("测试工程师");
   await page.keyboard.press("Escape");
   await expect(sidebar).toBeHidden();
   await expect(menu).toBeFocused();
@@ -154,7 +144,7 @@ test("many workspaces scroll while footer stays visible on a small phone", async
   );
   expect(
     await sidebar
-      .locator(".ps-scroll")
+      .locator(".ps-workbench")
       .evaluate((el) => el.scrollHeight > el.clientHeight),
   ).toBe(true);
   const footer = await sidebar.locator(".ps-account-bar").boundingBox();
@@ -198,12 +188,12 @@ test("sidebar trailing indicators align and workspace tasks use reminder row hei
     await workspaceRow.evaluate((el) => el.getBoundingClientRect().height),
   ).toBe(rowHeight);
   await expect(
-    page.getByText("和 OmniAlba 说说你的想法", { exact: true }),
+    page.getByText("和 BreezePal 说说你的想法", { exact: true }),
   ).toHaveCount(0);
   await expect(page.locator(".ad-composer-foot")).toHaveCount(0);
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toHaveAttribute(
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toHaveAttribute(
     "placeholder",
-    "告诉 OmniAlba 你想完成什么？你也可以从点击「新任务」开始…",
+    "告诉 Breela 你想完成什么？你也可以从点击「新任务」开始…",
   );
   await expect(page.locator(".ad-header .workspace-header-id")).toHaveText(
     "HIS",
@@ -214,7 +204,7 @@ test("sidebar trailing indicators align and workspace tasks use reminder row hei
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(workspaceRow).toBeVisible();
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -240,7 +230,7 @@ test("sidebar trailing indicators align and workspace tasks use reminder row hei
     });
   });
   await page
-    .getByLabel("发送给 Ivy", { exact: true })
+    .getByLabel("发送给 Breela", { exact: true })
     .fill("帮我梳理今天的任务");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   const userBubble = page.locator(
@@ -258,14 +248,14 @@ test("sidebar trailing indicators align and workspace tasks use reminder row hei
       (el) => getComputedStyle(el).backgroundColor,
     ),
   );
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toHaveValue("");
 });
 
-test("entering the app opens the configured default workspace", async ({
+test("entering the app without pending tasks opens the workbench", async ({
   page,
 }) => {
   const board = boardFixture();
-  board.defaultWorkspace = "CIS";
+  board.tasks = [];
   await page.route("**/api/v1/**", (r) =>
     r.fulfill({
       json: new URL(r.request().url()).pathname.endsWith("/session")
@@ -275,12 +265,8 @@ test("entering the app opens the configured default workspace", async ({
           : [],
     }),
   );
-  await page.goto("/#home");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
-  await expect(page).toHaveURL(/#workspace\/CIS$/);
-  await expect(page.locator(".ad-header")).toContainText(
-    board.workspaces[1].name,
-  );
+  await page.goto("/");
+  await expect(page).toHaveURL(/#workbench$/);
 });
 
 test("workspace assistant scrolls within a fixed height and composer stays nearby", async ({

@@ -1,5 +1,5 @@
-from beivymate.knowledge.models import KnowledgeDocument
-from beivymate.knowledge.selector import (
+from breezepal.knowledge.models import KnowledgeDocument
+from breezepal.knowledge.selector import (
     KnowledgeQuery,
     KnowledgeSelector,
 )

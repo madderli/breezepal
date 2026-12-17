@@ -1,11 +1,11 @@
-from beivymate.configuration.models import WorkflowDefinition
-from beivymate.knowledge.models import KnowledgeRequirement
-from beivymate.knowledge.service import KnowledgeService
-from beivymate.runtime.context import AgentContext
-from beivymate.runtime.runtime import Runtime
-from beivymate.runtime.skill import Skill
-from beivymate.runtime.skill_registry import SkillRegistry
-from beivymate.runtime.workflow import Workflow
+from breezepal.configuration.models import WorkflowDefinition
+from breezepal.knowledge.models import KnowledgeRequirement
+from breezepal.knowledge.service import KnowledgeService
+from breezepal.runtime.context import AgentContext
+from breezepal.runtime.runtime import Runtime
+from breezepal.runtime.skill import Skill
+from breezepal.runtime.skill_registry import SkillRegistry
+from breezepal.runtime.workflow import Workflow
 
 
 class KnowledgeCheckSkill(Skill):

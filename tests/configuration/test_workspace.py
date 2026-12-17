@@ -5,9 +5,9 @@ import shutil
 import pytest
 from pydantic import ValidationError
 
-from beivymate.configuration.workspace import TaskDefinition, load_configuration, load_task_bundle
-from beivymate.model.business_change import BusinessChange, select_effective_changes
-from beivymate.model.run import RunRecord
+from breezepal.configuration.workspace import TaskDefinition, load_configuration, load_task_bundle
+from breezepal.model.business_change import BusinessChange, select_effective_changes
+from breezepal.model.run import RunRecord
 
 
 @pytest.fixture

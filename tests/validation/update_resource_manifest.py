@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2] / 'resources'
 def build_manifest():
     manifest = {}
     roots = [(ROOT / 'configuration/workflow', 'configuration/workflow'),
-             (ROOT.parent / 'src/beivymate/builtin/skills', 'skills')]
+             (ROOT.parent / 'src/breezepal/builtin/skills', 'skills')]
     for directory, prefix in roots:
         for path in sorted(directory.rglob('*')):
             relative = path.relative_to(directory)

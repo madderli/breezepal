@@ -1,8 +1,8 @@
 import json
 import runpy
 from pathlib import Path
-from beivymate.application import app
-from beivymate.runtime.llm.gateway import LLMGateway
+from breezepal.application import app
+from breezepal.runtime.llm.gateway import LLMGateway
 
 ROOT=Path(__file__).resolve().parents[2]
 
@@ -34,7 +34,7 @@ def test_mvp_cli_offline(tmp_path,monkeypatch):
 def test_mvp_connection_failure_retains_checkpoint(tmp_path):
     import pytest
     validate_mvp = runpy.run_path(str(ROOT/'tests/validation/validate_mvp.py'))['validate_mvp']
-    from beivymate.model.entity.requirement import Requirement
+    from breezepal.model.entity.requirement import Requirement
     class OfflineFailure:
         def chat(self,request):raise RuntimeError('simulated unavailable model')
     output=tmp_path/'failure'

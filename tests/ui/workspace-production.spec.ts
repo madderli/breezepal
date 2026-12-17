@@ -20,7 +20,6 @@ test("formal workspace form saves multiple entries and permits identifier change
         color: "green",
         knowledge: "",
       } as Workspace);
-      if (saved.isDefault) board.defaultWorkspace = saved.id as string;
       return route.fulfill({ status: 201, json: { id: saved.id } });
     }
     if (route.request().method() === "PATCH" && path.includes("/workspaces/")) {
@@ -36,7 +35,6 @@ test("formal workspace form saves multiple entries and permits identifier change
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await page.getByRole("button", { name: "工作区", exact: true }).click();
   await page
     .getByRole("button", { name: "新增工作区", exact: true })
@@ -60,13 +58,13 @@ test("formal workspace form saves multiple entries and permits identifier change
     .getByRole("button", { name: "添加知识目录", exact: true })
     .click();
   await dialog.getByLabel("知识目录 2", { exact: true }).fill("/docs/clinic");
-  await dialog.getByLabel("设为默认工作区").check();
+  await expect(dialog.getByText(/默认工作空间/)).toHaveCount(0);
   await dialog.getByRole("button", { name: "创建工作区", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect(saved.products).toEqual(["检验产品", "门诊产品"]);
   expect(saved.projects).toEqual(["一期项目"]);
   expect(saved.knowledgeDirectories).toEqual(["/docs/lab", "/docs/clinic"]);
-  expect(saved.isDefault).toBe(true);
+  expect(saved).not.toHaveProperty("isDefault");
   await page
     .getByRole("button", { name: "配置 实验室协同", exact: true })
     .click();
@@ -101,7 +99,6 @@ test("formal workspace with unfinished tasks is read-only", async ({
     }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await page.getByRole("button", { name: "工作区", exact: true }).click();
   const card = page.locator(".wcd-card").first();
   await expect(
@@ -154,7 +151,6 @@ test("formal workspace disable is confirmed, persisted and prevents composition 
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "进入 Agent" }).click();
   await page.getByRole("button", { name: "工作区", exact: true }).click();
   const card = page.locator(".wcd-card").first();
   await expect(card.locator(".wcd-tags").first()).toContainText("CIS");
@@ -175,11 +171,11 @@ test("formal workspace disable is confirmed, persisted and prevents composition 
   await page.getByRole("button", { name: "确认停用", exact: true }).click();
   await expect(card.locator(".wcd-enabled")).toHaveText("已停用");
   await card.getByRole("button", { name: "打开", exact: true }).click();
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "新任务", exact: true }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "启用工作区", exact: true }).click();
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toBeEnabled();
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toBeEnabled();
   expect(writes).toBe(2);
 });

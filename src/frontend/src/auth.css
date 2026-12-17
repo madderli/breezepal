@@ -84,31 +84,10 @@
     0 0 0 128px #f5f1e605;
   pointer-events: none;
 }
-.oa-brand-head .brand {
-  gap: 7px;
-}
-.oa-brand-head .brand-icon {
-  width: 57px;
-  height: 38px;
-}
-.oa-brand-head .brand-icon img {
-  filter: brightness(1.5);
-}
-.oa-brand-head .brand-wordmark {
-  width: 158px;
-}
-.oa-brand-head .brand-wordmark img {
-  filter: brightness(0) saturate(100%) invert(95%) sepia(10%) saturate(424%)
-    hue-rotate(350deg);
-}
-.oa-auth .oa-partner {
-  margin: 18px 0 0 2px;
-  font-family: "Omni Nunito", sans-serif;
-  color: #9db3a0;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 4px;
+.oa-brand-head .product-brand-artwork {
+  display: block;
+  width: min(100%, 300px);
+  height: auto;
 }
 .oa-brand-spacer {
   flex: 1 1 70px;
@@ -348,49 +327,6 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
-.oa-role-list {
-  display: grid;
-  gap: 12px;
-  margin-top: 30px;
-}
-.oa-auth .oa-role {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 0 20px;
-  min-height: 76px;
-  width: 100%;
-  border: 1px solid #e8e6df;
-  border-radius: 16px;
-  background: white;
-  color: var(--oa-ink);
-  text-align: left;
-  box-shadow: none;
-  cursor: pointer;
-}
-.oa-auth .oa-role.selected {
-  border-color: var(--oa-pine);
-  color: #3f674f;
-  background: #f2f7f3;
-  box-shadow: 0 8px 22px #2e6b4e0f;
-}
-.oa-auth .oa-role span {
-  font-size: 15px;
-}
-.oa-auth .oa-role:disabled {
-  opacity: 1;
-  cursor: not-allowed;
-  color: #9aa39d;
-  background: #f6f6f3;
-}
-.oa-auth .oa-role small {
-  font-size: 11px;
-  color: #9aa39d;
-}
-.oa-role-actions {
-  margin-top: 26px;
-}
 @media (min-width: 900px) and (max-width: 1100px) {
   .oa-brand-panel {
     flex-basis: 44%;
@@ -410,17 +346,8 @@
     min-height: 320px;
     padding: 28px 7vw;
   }
-  .oa-brand-head .brand-icon {
-    width: 48px;
-    height: 32px;
-  }
-  .oa-brand-head .brand-wordmark {
-    width: 132px;
-  }
-  .oa-auth .oa-partner {
-    margin-top: 10px;
-    font-size: 9px;
-    letter-spacing: 3px;
+  .oa-brand-head .product-brand-artwork {
+    width: min(100%, 240px);
   }
   .oa-brand-spacer {
     min-height: 30px;
@@ -488,9 +415,5 @@
   .oa-card {
     padding: 24px 20px;
     border-radius: 18px;
-  }
-  .oa-auth .oa-role {
-    padding: 0 15px;
-    gap: 10px;
   }
 }

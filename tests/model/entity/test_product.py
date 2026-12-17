@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from beivymate.model.entity import Product
+from breezepal.model.entity import Product
 
 def test_product_creation():
     product_data = {
