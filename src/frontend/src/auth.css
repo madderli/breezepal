@@ -84,31 +84,10 @@
     0 0 0 128px #f5f1e605;
   pointer-events: none;
 }
-.oa-brand-head .brand {
-  gap: 7px;
-}
-.oa-brand-head .brand-icon {
-  width: 57px;
-  height: 38px;
-}
-.oa-brand-head .brand-icon img {
-  filter: brightness(1.5);
-}
-.oa-brand-head .brand-wordmark {
-  width: 158px;
-}
-.oa-brand-head .brand-wordmark img {
-  filter: brightness(0) saturate(100%) invert(95%) sepia(10%) saturate(424%)
-    hue-rotate(350deg);
-}
-.oa-auth .oa-partner {
-  margin: 18px 0 0 2px;
-  font-family: "Omni Nunito", sans-serif;
-  color: #9db3a0;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 4px;
+.oa-brand-head .product-brand-artwork {
+  display: block;
+  width: min(100%, 300px);
+  height: auto;
 }
 .oa-brand-spacer {
   flex: 1 1 70px;
@@ -367,17 +346,8 @@
     min-height: 320px;
     padding: 28px 7vw;
   }
-  .oa-brand-head .brand-icon {
-    width: 48px;
-    height: 32px;
-  }
-  .oa-brand-head .brand-wordmark {
-    width: 132px;
-  }
-  .oa-auth .oa-partner {
-    margin-top: 10px;
-    font-size: 9px;
-    letter-spacing: 3px;
+  .oa-brand-head .product-brand-artwork {
+    width: min(100%, 240px);
   }
   .oa-brand-spacer {
     min-height: 30px;

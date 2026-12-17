@@ -1,3 +1,4 @@
+import { AgentAvatar, AgentName } from "./AgentAvatar";
 import type { ReactNode } from "react";
 import { needsTaskAttention, type Task } from "./model";
 import { useTaskGreeting, useWorkspaceGreeting } from "./useTimeGreeting";
@@ -17,14 +18,14 @@ export default function TaskReminder({
   return (
     <section className="task-reminder" aria-label="AI 任务提醒">
       <span className="task-reminder-avatar" aria-hidden="true">
-        <img src="/omnialba-mark.svg" alt="" />
+        <AgentAvatar />
       </span>
       <div
         className="task-reminder-bubble"
         tabIndex={workspaceName ? 0 : undefined}
       >
         <span className="task-reminder-name">
-          OmniAlba · {workspaceName ? "工作区助手" : "任务提醒"}
+          <AgentName /> · {workspaceName ? "工作区助手" : "任务提醒"}
         </span>
         <p className="task-reminder-message" aria-live="polite">
           {workspaceName ? (

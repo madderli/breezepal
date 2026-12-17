@@ -16,7 +16,9 @@ export default defineConfig({
       : process.env.BEIVYMATE_UI_MODEL_FIXTURE === "1"
         ? "runs.spec.ts"
         : realAPI
-          ? "agent-app-real.spec.ts"
+          ? process.env.BEIVYMATE_WORKBENCH_UI === "1"
+            ? "workbench-real.spec.ts"
+            : "agent-app-real.spec.ts"
           : "agent-app.spec.ts",
   fullyParallel: true,
   reporter: "list",

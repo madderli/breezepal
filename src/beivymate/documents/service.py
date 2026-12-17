@@ -194,12 +194,14 @@ class DocumentStore:
             self._document(db,owner,identity)
             return [dict(row) for row in db.execute('SELECT number,hash,path,actor,method,created,confirmed_by FROM revision WHERE id=? ORDER BY number',(identity,))]
 
-    def list(self, owner, task=None):
+    def list(self, owner, task=None, output=None):
         with self.db() as db:
             rows=db.execute('SELECT * FROM document WHERE owner=? ORDER BY rowid',(owner,)).fetchall();items=[]
             for row in rows:
                 origin=json.loads(row['origin'])
                 if task is not None and origin['task']!=task:continue
+                policy=json.loads(row['policy'])
+                if output is not None and policy['id']!=output:continue
                 rev=db.execute('SELECT * FROM revision WHERE id=? AND number=?',(row['id'],row['latest'])).fetchone()
                 path=self._working_path(row,rev)
                 stale=bool(db.execute('SELECT 1 FROM dependency d JOIN document u ON u.id=d.upstream WHERE d.id=? AND d.revision=? AND u.latest<>d.upstream_revision',(row['id'],row['latest'])).fetchone())
@@ -207,7 +209,7 @@ class DocumentStore:
                 published_changed=any(item['status']!='ok' for item in publications)
                 working_changed=not path.exists() or digest(path.read_bytes())!=rev['hash']
                 items.append({'publications':publications,'published_file_changed':published_changed,'working_file_changed':working_changed,'ref':DocumentRef(id=row['id'],revision=row['latest'],sha256=rev['hash']).model_dump(),
-                    'origin':origin,'policy':json.loads(row['policy']),'path':str(path),'confirmed_by':rev['confirmed_by'],
+                    'origin':origin,'policy':policy,'path':str(path),'confirmed_by':rev['confirmed_by'], 'revisionCreatedAt':rev['created'],
                     'lifecycle': ('published' if db.execute('SELECT 1 FROM publication WHERE id=? AND revision=?',(row['id'],row['latest'])).fetchone() else 'draft') if row['lifecycle']!='retired' else 'retired','upstream_changed':stale,'file_changed':working_changed or published_changed})
             return items
 

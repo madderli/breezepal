@@ -42,7 +42,7 @@ def client(app):
         yield c
 
 def task(c, key='task'):
-    response = c.post('/api/v1/tasks', data={'title':'支付需求', 'workspace':c.get('/api/v1/workbench').json()['defaultWorkspace'], 'workflow':'m6_test_analysis',
+    response = c.post('/api/v1/tasks', data={'title':'支付需求', 'workspace':c.get('/api/v1/workbench').json()['workspaces'][0]['id'], 'workflow':'m6_test_analysis',
         'description':'支付成功更新订单', 'version':'1'}, headers={'idempotency-key':key})
     assert response.status_code == 201, response.text
     return next(t for t in c.get('/api/v1/workbench').json()['tasks'] if t['id'] == response.json()['id'])

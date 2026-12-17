@@ -12,7 +12,6 @@ const samples: WorkspaceDraft[] = [
       "/knowledge/hospital/requirements",
       "/knowledge/hospital/product-guides",
     ],
-    isDefault: true,
     pending: [
       { name: "门诊收费与医嘱状态一致性核对", status: "待确认" },
       { name: "医保结算异常场景验证", status: "待执行" },
@@ -24,7 +23,6 @@ const samples: WorkspaceDraft[] = [
     name: "检验业务工作区",
     description: "管理检验业务相关需求、项目资料与验证任务。",
     directories: ["/knowledge/laboratory"],
-    isDefault: false,
     pending: [],
   },
 ];
@@ -69,7 +67,6 @@ export default function WorkspaceDesignDemo() {
                   <Layers size={22} />
                 </span>
                 <b>{w.id}</b>
-                {w.isDefault && <span className="wsd-default-badge">默认</span>}
               </div>
               <h2>{w.name}</h2>
               <p>{w.description || "还没有添加描述"}</p>
@@ -107,14 +104,9 @@ export default function WorkspaceDesignDemo() {
           close={() => setEditor(null)}
           save={(value) => {
             setWorkspaces((old) => {
-              const next = old.some((w) => w.key === value.key)
+              return old.some((w) => w.key === value.key)
                 ? old.map((w) => (w.key === value.key ? value : w))
                 : [...old, value];
-              return next.map((w) =>
-                value.isDefault && w.key !== value.key
-                  ? { ...w, isDefault: false }
-                  : w,
-              );
             });
             setEditor(null);
             setNotice(

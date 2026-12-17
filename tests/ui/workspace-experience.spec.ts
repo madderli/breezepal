@@ -73,7 +73,7 @@ test("workspace heading aligns with sidebar and assistant contains no duplicated
     "医院信息系统",
   );
   await expect(page.locator(".task-reminder-name")).toHaveText(
-    "OmniAlba · 工作区助手",
+    "Breela · 工作区助手",
   );
   await page.screenshot({
     path: info.outputPath("workspace-assistant.png"),

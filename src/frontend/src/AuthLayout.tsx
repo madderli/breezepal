@@ -1,16 +1,15 @@
 import { type ReactNode } from "react";
 import { useTimeGreeting } from "./useTimeGreeting";
-import { Brand } from "./components";
+import { ProductBrandArtwork } from "./BrandWordmark";
 import "./auth.css";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   const greeting = useTimeGreeting();
   return (
     <main className="oa-auth">
-      <aside className="oa-brand-panel" aria-label="OmniAlba 品牌问候">
+      <aside className="oa-brand-panel" aria-label="BreezePal 品牌问候">
         <header className="oa-brand-head">
-          <Brand />
-          <p className="oa-partner">YOUR EVERYDAY WORK PARTNER</p>
+          <ProductBrandArtwork variant="light" />
         </header>
         <div className="oa-brand-spacer" />
         <div className="oa-brand-copy">
@@ -24,7 +23,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
         <p className="oa-brand-foot">
-          © {new Date().getFullYear()} OmniAlba · 每一个清晨
+          © {new Date().getFullYear()} BreezePal · 每一个清晨
         </p>
       </aside>
       <section className="oa-auth-panel" aria-label="账户登录">

@@ -410,7 +410,7 @@ export default function App() {
                     <p>
                       {board.workspaces.length
                         ? "目前没有未完成任务。可以创建一个新任务，选择工作流，开始下一项工作。"
-                        : "欢迎使用 OmniAlba。先创建产品或项目工作空间，再创建任务，让助手协助你完成工作。"}
+                        : "欢迎使用 BreezePal。先创建产品或项目工作空间，再创建任务，让助手协助你完成工作。"}
                     </p>
                   </>
                 )}
@@ -591,7 +591,7 @@ export default function App() {
           if (event.key === "Escape") setSidebarMenu(null);
         }}
       >
-        <Brand />
+        <Brand background={dark ? "dark" : "light"} />
         <button
           className="agent-card"
           aria-label="选择助手角色"
@@ -1381,7 +1381,7 @@ export default function App() {
               </div>
             )}
           <footer className="page-footer">
-            <span>OmniAlba · 个人工作助手</span>
+            <span>BreezePal · 个人工作助手</span>
           </footer>
         </main>
       </div>

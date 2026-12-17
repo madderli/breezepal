@@ -26,16 +26,11 @@
     0 1px 0 #ffffff,
     0 2px 3px #293c3206;
 }
-.product-sidebar .brand {
-  gap: 6px;
+.product-sidebar .product-brand-artwork {
+  display: block;
+  width: 148px;
+  height: auto;
   min-width: 0;
-}
-.product-sidebar .brand-icon {
-  width: 28px;
-  height: 28px;
-}
-.product-sidebar .brand-wordmark {
-  width: 108px;
 }
 .ps-role-wrap {
   flex-shrink: 0;
@@ -214,14 +209,6 @@
 .ps-workspace-count {
   color: #849089;
 }
-.ps-default {
-  border-radius: 5px;
-  padding: 2px 5px;
-  color: #356b54;
-  background: #e9f0e4;
-  font-size: 10px;
-  white-space: nowrap;
-}
 .agent-demo .product-sidebar .ps-new-workspace {
   height: 34px;
   padding: 0 8px;
@@ -386,11 +373,8 @@
     padding-inline: 12px;
     gap: 6px;
   }
-  .product-sidebar .brand-wordmark {
-    width: 84px;
-  }
-  .product-sidebar .brand {
-    gap: 5px;
+  .product-sidebar .product-brand-artwork {
+    width: 116px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

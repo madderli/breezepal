@@ -404,7 +404,7 @@ export default function SkillCenter({
           close={() => setMobile(false)}
           navigate={(target) => {
             if (["skills", "workflows"].includes(target)) go(target);
-            else location.assign("/");
+            else location.assign(target === "workbench" || target === "home" ? `/#${target}` : "/");
           }}
           openWorkspace={() => location.assign("/")}
           settings={() => {

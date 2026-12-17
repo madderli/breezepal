@@ -15,16 +15,13 @@
 .task-reminder-avatar {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #e0e8da;
-  background: #f1f5eb;
-  border-radius: 11px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
 }
 .task-reminder-avatar img {
-  width: 28px;
-  height: 28px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 .task-reminder-bubble {
@@ -171,13 +168,8 @@
     gap: 9px;
   }
   .task-reminder-avatar {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-  }
-  .task-reminder-avatar img {
-    width: 24px;
-    height: 24px;
+    width: 46px;
+    height: 46px;
   }
   .task-reminder-bubble {
     padding: 12px 14px;
@@ -363,6 +355,7 @@
 .production-agent .ad-chat-scroll > .ad-message.assistant .ad-message-avatar {
   flex-basis: var(--workspace-avatar-size);
   height: var(--workspace-avatar-size);
+  background: transparent;
 }
 .production-agent .ad-chat-scroll > .ad-message .workspace-message-bubble {
   flex: 0 1 auto;
@@ -723,4 +716,14 @@
   .production-agent .chat-model-choice {
     flex-basis: 100%;
   }
+}
+
+.production-agent .ad-message-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.production-agent .ad-message.assistant .ad-message-avatar img,
+.production-agent .workspace-conversation-intro .task-reminder-avatar img {
+  transform: scale(1.4);
 }

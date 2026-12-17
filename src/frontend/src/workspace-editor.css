@@ -101,13 +101,6 @@
   color: #44775c;
   background: #edf3e8;
 }
-.wsd-default-badge {
-  font-size: 10px;
-  color: #557b57;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: #f0f5ea;
-}
 .wsd-workspace-grid h2 {
   font-size: 17px;
   font-weight: 600;
@@ -212,7 +205,7 @@
 }
 .wsd-basics {
   display: grid;
-  grid-template-columns: minmax(120px, 144px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(120px, 144px) minmax(0, 1fr);
   gap: 16px;
 }
 .wsd-dialog label {
@@ -381,24 +374,6 @@
   padding: 7px 12px;
   border-radius: 7px;
   font-size: 11px !important;
-}
-.wsd-dialog .wsd-default {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  background: #f4f7ef;
-  border: 1px solid #e5ebdd;
-  border-radius: 8px;
-  margin: 27px 0 8px;
-  box-sizing: border-box;
-  height: 40px;
-  align-self: start;
-  white-space: nowrap;
-}
-.wsd-default strong {
-  font-size: 12px;
-  font-weight: 500;
 }
 .wsd-form-footer {
   flex-shrink: 0;
@@ -665,7 +640,7 @@ html:has(.wsd-dialog[open]) {
   overflow-wrap: anywhere;
 }
 
-.wsd-basics > label:not(.wsd-default),
+.wsd-basics > label,
 .wsd-short-name-heading {
   line-height: 20px;
 }
@@ -709,9 +684,4 @@ html:has(.wsd-dialog[open]) {
 .wsd-section h4 {
   margin: 10px 0 5px;
   font-size: 12px;
-}
-@media (max-width: 600px) {
-  .wsd-dialog .wsd-default {
-    margin-top: 0;
-  }
 }

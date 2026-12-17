@@ -247,7 +247,11 @@ class RunService:
                             configurationIssue='运行检查点不可读取，请查看运行记录并核实')
                 continue
             task['runId'] = latest['id']
-            task['runs'] = [{'id': r['id'], 'status': mapping[r['status']], 'startedAt': r['created']} for r in history]
+            task['runs'] = [
+                {'id': r['id'], 'status': mapping[r['status']], 'startedAt': r['created'],
+                 **({'finishedAt': r['updated']} if r['status'] in TERMINAL else {})}
+                for r in history
+            ]
             task['status'] = mapping[latest['status']]
             task['allowedActions'] = actions
             task['steps'] = [

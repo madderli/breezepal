@@ -174,7 +174,7 @@ export const api = {
     model: string,
     idempotencyKey: string,
   ) =>
-    request(
+    request<Message>(
       `/conversations/${key(context)}/messages`,
       {
         method: "POST",

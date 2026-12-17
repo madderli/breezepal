@@ -20,7 +20,7 @@ async function openTasks(page: Page, board: Board) {
   await page.goto("/#home");
   if ((page.viewportSize()?.width || 1440) <= 600)
     await page.getByRole("button", { name: "打开导航" }).click();
-  await page.getByRole("button", { name: "我的任务", exact: true }).click();
+  await page.getByRole("button", { name: "任务中心", exact: true }).click();
   await expect(page.locator(".task-home-top")).toBeVisible();
 }
 
@@ -163,7 +163,7 @@ test("empty task board stays positive and statistics filters do not change the r
   await expect(
     page.locator(".task-statistics .ad-metrics > div").first(),
   ).toContainText("0");
-  await page.getByRole("button", { name: "我的任务", exact: true }).click();
+  await page.getByRole("button", { name: "任务中心", exact: true }).click();
   await expect(page.locator(".task-reminder")).toContainText(
     /没有未完成任务|没有遗留任务|待办已经清空|没有需要继续处理的任务/,
   );
@@ -214,7 +214,7 @@ test("primary pages share a compact content origin without duplicate headers or 
   await openTasks(page, boardFixture());
   const tops: number[] = [];
   for (const [label, title] of [
-    ["我的任务", "我的任务"],
+    ["任务中心", "我的任务"],
     ["工作区", "我的工作区"],
     ["技能中心", "我的技能库"],
     ["工作流", "我的工作流"],
@@ -301,7 +301,7 @@ for (const time of ["03:00", "09:00", "12:00", "15:00", "21:00"]) {
           .getByRole("button", { name: "分析统计", exact: true })
           .click();
         await page
-          .getByRole("button", { name: "我的任务", exact: true })
+          .getByRole("button", { name: "任务中心", exact: true })
           .click();
         await expect(page.locator(".task-reminder-message")).toHaveText(
           message,

@@ -52,7 +52,7 @@ class Conversations:
     def messages(self,owner,context):
         self.context(owner,context)
         with self.db() as db:
-            return [dict(r) for r in db.execute('SELECT id,role,text,model FROM message WHERE owner=? AND context=? ORDER BY rowid',(owner,context))]
+            return [dict(r) for r in db.execute('SELECT id,role,text,model,created AS createdAt FROM message WHERE owner=? AND context=? ORDER BY rowid',(owner,context))]
 
     def selection(self,owner,context,model=None,save=False):
         self.context(owner,context,write=save)
@@ -98,9 +98,9 @@ class Conversations:
             gateway,model=self.catalog.gateway(owner,purpose='chat',selection=selection or None,required=['text'])
             system='你是本地任务助手。仅解释和建议，不能执行工具或修改任务；不要声称已完成任何操作。聊天补充资料尚未登记为任务输入时，应提示用户通过任务表单登记。当前可信状态：'+live
             response=gateway.chat(LLMRequest(model=model,messages=[ChatMessage(role='system',content=system),*history,ChatMessage(role='user',content=text)],max_output_tokens=2000))
-            result={'id':str(uuid.uuid4()),'role':'assistant','text':response.content,'model':response.model}
+            now=datetime.now(timezone.utc).isoformat()
+            result={'id':str(uuid.uuid4()),'role':'assistant','text':response.content,'model':response.model,'createdAt':now}
             with self.db() as db:
-                now=datetime.now(timezone.utc).isoformat()
                 db.execute('INSERT INTO message VALUES (?,?,?,?,?,?,?)',(str(uuid.uuid4()),owner,context,'user',text,'',now))
                 db.execute('INSERT INTO message VALUES (?,?,?,?,?,?,?)',(result['id'],owner,context,'assistant',response.content,response.model,now))
                 db.execute("UPDATE submission SET status='done',result=? WHERE owner=? AND key=?",(json.dumps(result,ensure_ascii=False),owner,key))

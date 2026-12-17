@@ -1,7 +1,7 @@
 import { test, expect } from "../../src/frontend/node_modules/@playwright/test";
 const entry = "/?preview=workspace";
 
-test("create workspace with multiple products, projects, knowledge paths and default selection", async ({
+test("create workspace with multiple products, projects, knowledge paths", async ({
   page,
 }, info) => {
   await page.goto(entry);
@@ -38,27 +38,7 @@ test("create workspace with multiple products, projects, knowledge paths and def
     .getByRole("button", { name: "添加知识目录", exact: true })
     .click();
   await dialog.getByLabel("知识目录 2", { exact: true }).fill("/docs/manuals");
-  await dialog.getByLabel("设为默认工作区", { exact: false }).check();
-  const checkbox = dialog.getByLabel("设为默认工作区", { exact: false });
-  const box = await checkbox.boundingBox();
-  expect(box!.width).toBe(15);
-  expect(box!.height).toBe(15);
-  expect(
-    await checkbox.evaluate((el) => getComputedStyle(el).outlineStyle),
-  ).toBe("none");
-  await checkbox.press("Space");
-  await expect(checkbox).not.toBeChecked();
-  expect(
-    await checkbox.evaluate((el) => getComputedStyle(el).outlineColor),
-  ).toBe("rgb(66, 130, 101)");
-  await checkbox.press("Space");
-  await expect(checkbox).toBeChecked();
-
-  expect(
-    await dialog
-      .locator(".wsd-fields")
-      .evaluate((el) => el.lastElementChild?.className),
-  ).toBe("wsd-default");
+  await expect(dialog.getByText(/默认工作空间/)).toHaveCount(0);
   await page.screenshot({
     path: info.outputPath("workspace-create.png"),
     fullPage: true,
@@ -73,8 +53,7 @@ test("create workspace with multiple products, projects, knowledge paths and def
   await expect(card).toContainText("2 个产品");
   await expect(card).toContainText("2 个项目");
   await expect(card).toContainText("2 个知识目录");
-  await expect(card.locator(".wsd-default-badge")).toHaveText("默认");
-  await expect(page.locator(".wsd-default-badge")).toHaveCount(1);
+  await expect(page.locator(".wsd-default-badge")).toHaveCount(0);
 });
 
 test("unfinished tasks make every field read-only and prevent saving", async ({
@@ -142,7 +121,7 @@ test("mobile form scrolls without horizontal overflow and keeps actions visible"
     el.scrollTop = el.scrollHeight;
   });
   await expect(
-    page.getByLabel("设为默认工作区", { exact: false }),
+    page.getByRole("button", { name: "添加知识路径", exact: true }),
   ).toBeInViewport();
   expect(
     await page.evaluate(

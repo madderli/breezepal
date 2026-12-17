@@ -142,7 +142,6 @@ export type Session = {
   capabilities: string[];
 };
 export type Board = {
-  defaultWorkspace?: string;
   workspaces: Workspace[];
   tasks: Task[];
   workflows: Workflow[];
@@ -162,6 +161,7 @@ export type Message = {
   role: "user" | "assistant";
   text: string;
   model?: string;
+  createdAt?: string;
 };
 export const emptyBoard = (): Board => ({
   workspaces: [],

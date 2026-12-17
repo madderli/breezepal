@@ -260,7 +260,6 @@ export function TaskForm({
 }
 export function WorkspaceForm({
   workspace,
-  isDefault = false,
   workspaces = [],
   tasks = [],
   close,
@@ -268,7 +267,6 @@ export function WorkspaceForm({
   onKnowledgeWarning,
 }: {
   workspace?: Workspace;
-  isDefault?: boolean;
   workspaces?: Workspace[];
   tasks?: Task[];
   close: () => void;
@@ -293,7 +291,6 @@ export function WorkspaceForm({
     name: w.name,
     description: w.description ?? w.subtitle,
     directories: w.knowledgeDirectories ?? (w.knowledge ? [w.knowledge] : []),
-    isDefault: w.id === workspace?.id && isDefault,
     pending: tasks
       .filter((t) => t.workspace === w.id && !t.closedAt)
       .map((t) => ({ name: t.title, status: statusLabels[t.status] })),
@@ -302,7 +299,6 @@ export function WorkspaceForm({
     <WorkspaceEditor
       initial={workspace ? draft(workspace) : undefined}
       existing={workspaces.map(draft)}
-      defaultChecked={isDefault}
       pickPath={async (kind) => {
         const result = await request<{ path: string | null }>("/workspaces/pick-knowledge-path", {
           method: "POST",
@@ -312,7 +308,6 @@ export function WorkspaceForm({
       }}
       knowledge={knowledge}
       knowledgeError={knowledgeError}
-      canSetDefault={!workspace?.paused}
       close={close}
       save={async (value) => {
         const result = await api.saveWorkspace(
@@ -322,7 +317,6 @@ export function WorkspaceForm({
             description: value.description,
             knowledgeSourceIds: value.knowledgeSourceIds ?? [],
             knowledgeDirectories: value.directories,
-            ...(value.isDefault && !isDefault ? { isDefault: true } : {}),
             expectedRevision: workspace?.revision,
           },
           workspace?.id,

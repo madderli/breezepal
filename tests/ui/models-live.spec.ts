@@ -397,7 +397,7 @@ test("real model management, HTTP calls, inheritance, chat and frozen skill run"
   await expect(page.getByLabel("模型", { exact: true })).toContainText(
     "fixture-a",
   );
-  await page.getByLabel("发送给 Ivy", { exact: true }).fill("你好");
+  await page.getByLabel("发送给 Breela", { exact: true }).fill("你好");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   await expect(page.locator(".workspace-message-bubble")).toContainText([
     "你好",
@@ -468,7 +468,7 @@ test("real model management, HTTP calls, inheritance, chat and frozen skill run"
   await expect(page.getByLabel("模型", { exact: true })).toContainText(
     "默认：fixture-b",
   );
-  await page.getByLabel("发送给 Ivy", { exact: true }).fill("再问一次");
+  await page.getByLabel("发送给 Breela", { exact: true }).fill("再问一次");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   await expect(
     page.getByText("HTTP 模型回复：fixture-b", { exact: true }),
@@ -480,7 +480,7 @@ test("real model management, HTTP calls, inheritance, chat and frozen skill run"
         (m: { identifier: string }) => m.identifier === "fixture-a",
       ).id,
     );
-  await page.getByLabel("发送给 Ivy", { exact: true }).fill("指定模型");
+  await page.getByLabel("发送给 Breela", { exact: true }).fill("指定模型");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
   await expect(
     page.getByText("HTTP 模型回复：fixture-a", { exact: true }),

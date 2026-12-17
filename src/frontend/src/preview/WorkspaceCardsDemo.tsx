@@ -29,7 +29,6 @@ const initialWorkspaces: CardWorkspace[] = [
       "/knowledge/hospital/product-guides",
       "/knowledge/hospital/insurance",
     ],
-    isDefault: true,
     enabled: true,
     pending: [
       { name: "医保结算异常场景验证", status: "待执行", related: false },
@@ -50,7 +49,6 @@ const initialWorkspaces: CardWorkspace[] = [
       "/knowledge/clinical/requirements",
       "/knowledge/clinical/guides",
     ],
-    isDefault: false,
     enabled: true,
     pending: [
       { name: "住院医嘱审核流程验证", status: "待执行", related: false },
@@ -63,7 +61,6 @@ const initialWorkspaces: CardWorkspace[] = [
     name: "检验业务工作区",
     description: "管理检验申请、标本流转和报告复核的业务资料与验证工作。",
     directories: ["/knowledge/laboratory"],
-    isDefault: false,
     enabled: true,
     pending: [],
   },
@@ -73,7 +70,6 @@ const initialWorkspaces: CardWorkspace[] = [
     name: "急诊业务工作区",
     description: "围绕急诊分诊与绿色通道开展业务验证，当前阶段的任务均已关闭。",
     directories: ["/knowledge/emergency"],
-    isDefault: false,
     enabled: false,
     pending: [],
   },
@@ -258,14 +254,9 @@ export default function WorkspaceCardsDemo() {
                 enabled: previous?.enabled ?? true,
                 pending: previous?.pending ?? [],
               };
-              const next = previous
+              return previous
                 ? old.map((w) => (w.key === value.key ? updated : w))
                 : [...old, updated];
-              return next.map((w) =>
-                value.isDefault && w.key !== value.key
-                  ? { ...w, isDefault: false }
-                  : w,
-              );
             });
             setEditor(null);
             setNotice(`${value.id} 工作区已保存。`);

@@ -4,19 +4,17 @@ import { boardFixture, session } from "./fixtures";
 for (const [scenario, route] of [
   ["open task", "#home"],
   ["completed task awaiting closure", "#home"],
-  ["closed tasks only", "#workspace/CIS"],
-  ["no available workspace", "#workspaces"],
+  ["closed tasks only", "#workbench"],
+  ["no available workspace", "#workbench"],
 ] as const) {
   test(`login routes to the correct page with ${scenario}`, async ({ page }) => {
     const board = boardFixture();
-    board.defaultWorkspace = "CIS";
     board.tasks = board.tasks.slice(0, 1);
     if (scenario.includes("completed") || scenario.includes("closed")) board.tasks[0].status = "completed";
     if (scenario === "closed tasks only") board.tasks[0].closedAt = "2026-11-28T00:00:00Z";
     if (scenario === "no available workspace") {
       board.workspaces = [];
       board.tasks = [];
-      board.defaultWorkspace = undefined;
     }
     let signedIn = false;
     await page.route("**/api/v1/**", (req) => {
@@ -28,10 +26,15 @@ for (const [scenario, route] of [
       return req.fulfill({ json: path.endsWith("/workbench") ? board : [] });
     });
     await page.goto("/#skills");
+    const logo = page.getByRole("img", { name: "BreezePal", exact: true });
+    await expect(logo).toHaveAttribute("src", "/breezepal-brand-light.png");
+    await logo.evaluate((img: HTMLImageElement) => img.decode());
     await page.getByLabel("用户名", { exact: true }).fill("test-user");
     await page.getByLabel("密码", { exact: true }).fill("not-a-real-password");
     await page.getByRole("button", { name: "登录", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(route + "$"));
+    await expect(logo).toHaveAttribute("src", "/breezepal-brand-dark.png");
+    await logo.evaluate((img: HTMLImageElement) => img.decode());
     await expect(page.locator(".ps-role-pill")).toHaveText("测试工程师");
     await expect(page.getByRole("button", { name: "进入 Agent" })).toHaveCount(0);
     if (scenario === "completed task awaiting closure") {
@@ -48,7 +51,6 @@ test("chat avatars and composer focus, with tools fixed below the workspace list
     ...board.workspaces[0], id: `W${index}`, name: `工作空间 ${index}`,
   }));
   board.tasks = [];
-  board.defaultWorkspace = "W0";
   await page.route("**/api/v1/**", (req) => {
     const path = new URL(req.request().url()).pathname;
     if (path.endsWith("/messages") && req.request().method() === "POST") {
@@ -69,8 +71,8 @@ test("chat avatars and composer focus, with tools fixed below the workspace list
         { id: "m2", role: "assistant", text: "好的" },
       ] : [] });
   });
-  await page.goto("/");
-  const composer = page.getByLabel("发送给 Ivy", { exact: true });
+  await page.goto("/#workspace/W0");
+  const composer = page.getByLabel("发送给 Breela", { exact: true });
   await composer.click();
   await expect(composer).toBeFocused();
   await expect(composer).toHaveCSS("outline-style", "none");
@@ -104,8 +106,20 @@ test("chat avatars and composer focus, with tools fixed below the workspace list
   await expectWorkspacePanelsAligned();
   for (const role of ["user", "assistant"] as const) {
     const row = page.locator(`.ad-message.${role}`);
-    const avatar = row.locator(role === "user" ? ".ps-avatar" : ".ad-message-avatar svg");
+    const avatar = row.locator(role === "user" ? ".ps-avatar" : ".ad-message-avatar img");
     await expect(avatar).toBeVisible();
+    if (role === "assistant") {
+      await expect(avatar).toHaveAttribute("src", "/breezepal-agent-morning.png");
+      await expect(row.locator(".ad-message-avatar")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      expect((await avatar.boundingBox())!.width).toBeGreaterThanOrEqual(56);
+      await expect(row.locator(".workspace-message-author")).toHaveText("Breela");
+      const name = row.locator(".agent-name");
+      await expect(name).toHaveCSS("font-family", "Parisienne, cursive");
+      expect(await name.evaluate(async () =>
+        (await document.fonts.load("400 16px Parisienne", "Breela"))
+          .some((font) => font.status === "loaded"),
+      )).toBe(true);
+    }
     const avatarBox = (await avatar.boundingBox())!;
     const bubbleBox = (await row.locator(".workspace-message-bubble").boundingBox())!;
     expect(role === "user" ? avatarBox.x > bubbleBox.x : avatarBox.x < bubbleBox.x).toBe(true);
@@ -149,7 +163,7 @@ test("production shell uses server data, not demo storage; completed tasks remai
   );
   await page.route("**/api/v1/session", (r) => r.fulfill({ json: session }));
   await page.route("**/api/v1/workbench", (r) =>
-    r.fulfill({ json: { ...board, defaultWorkspace: board.workspaces[0].id } }),
+    r.fulfill({ json: board }),
   );
   await page.route("**/api/v1/notifications", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/v1/tasks/*/runs", (r) => r.fulfill({ json: [] }));
@@ -157,13 +171,9 @@ test("production shell uses server data, not demo storage; completed tasks remai
     r.fulfill({ json: [] }),
   );
   await page.goto("/");
-  await expect(page.locator(".ad-header")).toContainText(
-    board.workspaces[0].name,
-  );
+  await expect(page).toHaveURL(/#workbench$/);
   await expect(page.locator("body")).not.toContainText("不能显示的模拟任务");
-  await expect(page.locator(".ad-chat-main")).not.toContainText(
-    board.tasks[0].title,
-  );
+  await expect(page.getByText(board.tasks[0].title, { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "工作空间", exact: true }).click();
   await expect(
     page.getByText("已完成任务 · 查看历史或复制", { exact: true }),
@@ -208,7 +218,7 @@ test("manually closing a completed task unlocks its workspace", async ({ page })
   await dialog.getByRole("button", { name: "确认关闭" }).click();
   await expect(page.locator(".ad-execution").getByText("已关闭", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "编辑任务" })).toBeDisabled();
-  await expect(page.getByLabel("发送给 Ivy", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("发送给 Breela", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "工作空间", exact: true }).click();
   await expect(edit).toBeEnabled();
 });

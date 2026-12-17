@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccountAvatar, Brand } from "./components";
+import { AccountAvatar } from "./components";
+import { ProductBrandArtwork } from "./BrandWordmark";
 import "./product-sidebar.css";
 
 type IconName =
+  | "workbench"
   | "tasks"
   | "workspaces"
   | "skills"
@@ -20,6 +22,9 @@ export function SidebarIcon({
   size?: number;
 }) {
   const paths: Record<IconName, ReactNode> = {
+    workbench: (
+      <path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-7h6v7" />
+    ),
     tasks: (
       <path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17" />
     ),
@@ -81,7 +86,6 @@ export type SidebarWorkspace = {
   name: string;
   count?: number;
   shortName?: string;
-  isDefault?: boolean;
 };
 export default function ProductSidebar({
   activePage,
@@ -192,7 +196,7 @@ export default function ProductSidebar({
         aria-label="产品导航"
       >
         <header className="ps-topbar">
-          <Brand />
+          <ProductBrandArtwork variant="dark" />
           {(roleControl || roleLabel) && (
             <div className="ps-role-wrap">
               {roleControl || <span className="ps-role-pill" title="当前角色">{roleLabel}</span>}
@@ -205,16 +209,24 @@ export default function ProductSidebar({
         <nav className="ps-scroll" aria-label="主导航">
           <section className="ps-workbench" aria-labelledby="ps-workbench-heading">
             <div className="ps-section-heading" id="ps-workbench-heading">
-              工作台
+              工作区
             </div>
             <button
+              className={`ps-nav-item ${activePage === "workbench" ? "active" : ""}`}
+              aria-current={activePage === "workbench" ? "page" : undefined}
+              onClick={() => navigate("workbench")}
+            >
+              <SidebarIcon name="workbench" />
+              <span>我的工作台</span>
+            </button>
+            <button
               className={`ps-nav-item ${activePage === "home" ? "active" : ""}`}
-              aria-label="我的任务"
+              aria-label="任务中心"
               aria-current={activePage === "home" ? "page" : undefined}
               onClick={() => navigate("home")}
             >
               <SidebarIcon name="tasks" />
-              <span>我的任务</span>
+              <span>任务中心</span>
               {taskCount !== undefined && (
                 <span className="ps-count" aria-hidden="true">
                   {taskCount}
@@ -263,7 +275,6 @@ export default function ProductSidebar({
                       <span className="ps-workspace-count">({w.count})</span>
                     )}
                   </span>
-                  {w.isDefault && <span className="ps-default">默认</span>}
                   <SidebarIcon name="chevron" size={14} />
                 </button>
               ))}

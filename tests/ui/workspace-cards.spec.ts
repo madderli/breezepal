@@ -10,7 +10,7 @@ test("workspace cards show full context, ellipsis and independent or related tas
   await expect(card.locator("h2")).toHaveText(
     "医院挂号、收费与医保业务协同工作区",
   );
-  await expect(card.locator(".wcd-default")).toHaveText("默认工作区");
+  await expect(card.locator(".wcd-default")).toHaveCount(0);
   await expect(card.locator(".wcd-tags").first()).toContainText("医院信息系统");
   await expect(card.locator(".wcd-tags").nth(1)).toContainText("智慧医院建设");
   await expect(card.locator(".wcd-path")).toHaveCount(2);

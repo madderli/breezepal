@@ -95,7 +95,6 @@ export type WorkspaceDraft = {
   description: string;
   knowledgeSourceIds?: string[];
   directories: string[];
-  isDefault: boolean;
   pending: { name: string; status: string }[];
 };
 const blank = (): WorkspaceDraft => ({
@@ -104,35 +103,28 @@ const blank = (): WorkspaceDraft => ({
   name: "",
   description: "",
   directories: [""],
-  isDefault: false,
   pending: [],
 });
 
 export function WorkspaceEditor({
   initial,
-  defaultChecked = false,
   existing,
   knowledge = [],
   knowledgeError = "",
   pickPath,
-  canSetDefault = true,
   close,
   save,
 }: {
   initial?: WorkspaceDraft;
-  defaultChecked?: boolean;
   existing: WorkspaceDraft[];
   knowledge?: WorkspaceKnowledge[];
   knowledgeError?: string;
   pickPath?: (kind: "file" | "directory") => Promise<string | null>;
-  canSetDefault?: boolean;
   close: () => void;
   save: (value: WorkspaceDraft) => void | Promise<void>;
 }) {
   const [value, setValue] = useState<WorkspaceDraft>(() =>
-    initial
-      ? structuredClone(initial)
-      : { ...blank(), isDefault: defaultChecked },
+    initial ? structuredClone(initial) : blank(),
   );
   const shortNameId = useId();
   const knowledgeTabsId = useId();
@@ -290,17 +282,6 @@ export function WorkspaceEditor({
                     placeholder="例如 医院业务协同工作空间"
                     maxLength={120}
                   />
-                </label>
-                <label className="wsd-default">
-                  <input
-                    type="checkbox"
-                    checked={value.isDefault}
-                    disabled={Boolean(initial?.isDefault) || !canSetDefault}
-                    onChange={(e) => patch("isDefault", e.target.checked)}
-                  />
-                  <span>
-                    <strong>{initial?.isDefault ? "默认工作空间" : "设为默认工作空间"}</strong>
-                  </span>
                 </label>
               </div>
               <label>

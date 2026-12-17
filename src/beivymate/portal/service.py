@@ -73,7 +73,6 @@ class PortalService:
                 CREATE TABLE IF NOT EXISTS attachment (
                     id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, data BLOB NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS workspace_preference (owner TEXT PRIMARY KEY, workspace TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS workspace_path_access (workspace TEXT PRIMARY KEY, checked TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS task_lifecycle (task TEXT PRIMARY KEY, closed_at TEXT);
                 CREATE TABLE IF NOT EXISTS resource_reference (
@@ -496,21 +495,18 @@ class PortalService:
         flows = self.workflows()
         with self.db() as db:
             rows = db.execute('SELECT * FROM entity WHERE owner=? AND deleted=0 ORDER BY rowid', (owner,)).fetchall()
-            preference = db.execute('SELECT workspace FROM workspace_preference WHERE owner=?', (owner,)).fetchone()
-            enabled = [r['id'] for r in rows if r['kind'] == 'workspace' and r['status'] == 'active']
-            default = preference['workspace'] if preference and preference['workspace'] in enabled else next(iter(enabled), '')
-            return {'defaultWorkspace': default, 'workspaces': [self._view(db, r, flows) for r in rows if r['kind'] == 'workspace'],
+            return {'workspaces': [self._view(db, r, flows) for r in rows if r['kind'] == 'workspace'],
                     'tasks': [self._view(db, r, flows) for r in rows if r['kind'] == 'task'], 'workflows': flows, 'models': []}
 
     def workspace(self, owner, body, id=None):
         body = dict(body)
         expected = body.pop('expectedRevision', None)
         paused = body.pop('paused', None)
-        make_default = body.pop('isDefault', False)
-        successor = body.pop('replacementDefault', None)
+        if {'isDefault', 'replacementDefault'} & body.keys():
+            raise IdentityError('已取消默认工作空间设置。', 422)
         if {'products', 'projects', 'product', 'project'} & body.keys():
             raise IdentityError('产品与项目由任务配置。', 422)
-        if not isinstance(make_default, bool) or (paused is not None and not isinstance(paused, bool)):
+        if paused is not None and not isinstance(paused, bool):
             raise IdentityError('工作空间状态无效。', 422)
         if isinstance(body.get('description'), str):
             body['subtitle'] = body['description'].splitlines()[0][:2000] if body['description'] else ''
@@ -536,9 +532,6 @@ class PortalService:
             fresh_checks = {path: check_path(path) for path in paths if path not in existing_paths}
         with self.db() as db:
             rows = db.execute("SELECT * FROM entity WHERE owner=? AND kind='workspace' AND deleted=0 ORDER BY rowid", (owner,)).fetchall()
-            enabled = [row['id'] for row in rows if row['status'] == 'active']
-            pref = db.execute('SELECT workspace FROM workspace_preference WHERE owner=?', (owner,)).fetchone()
-            default = pref['workspace'] if pref and pref['workspace'] in enabled else next(iter(enabled), None)
             previous_ids = []
             if id:
                 row = self._row(db, owner, id, 'workspace')
@@ -548,7 +541,7 @@ class PortalService:
                 if ('id' in body and body['id'] != id) or ('shortName' in body and body['shortName'] != (old.shortName or id)):
                     raise IdentityError('工作空间简称保存后不可修改。', 422)
                 body.pop('shortName', None)
-                if body or paused is True or make_default:
+                if body or paused is True:
                     pending = db.execute("""
                         SELECT 1 FROM entity t LEFT JOIN task_lifecycle l ON l.task=t.id
                         WHERE t.owner=? AND t.workspace=? AND t.kind='task' AND t.deleted=0
@@ -559,11 +552,6 @@ class PortalService:
                 value = WorkspaceDraft.model_validate({**old.model_dump(), **body})
                 previous_ids = old.knowledgeSourceIds
                 state = row['status'] if paused is None else 'paused' if paused else 'active'
-                if paused and default == id:
-                    choices = set(enabled) - {id}
-                    if choices and (not isinstance(successor, str) or successor not in choices):
-                        raise IdentityError('请选择一个已启用的工作空间接替默认项。', 422)
-                    default = successor if choices else None
                 self._write(db, row, value, expected=revision.split(':', 1)[1])
                 db.execute('UPDATE entity SET status=?,version=version+1 WHERE id=?', (state, id))
             else:
@@ -576,7 +564,6 @@ class PortalService:
                         raise IdentityError('工作空间简称已存在。', 409)
                 id = uuid.uuid4().hex
                 value = WorkspaceDraft.model_validate({**body, 'id': id})
-                state = 'active'
                 self._write(db, {'id': id, 'kind': 'workspace'}, value, create=True)
                 db.execute("INSERT INTO entity(id,kind,owner,status) VALUES (?, 'workspace', ?, 'active')", (id, owner))
             ids = value.knowledgeSourceIds
@@ -589,14 +576,6 @@ class PortalService:
                 self._save_workspace_path_checks(db, id, {
                     path: checks[path] for path in value.knowledgeDirectories if path in checks
                 })
-            if make_default and state != 'active':
-                raise IdentityError('只有已启用的工作空间可以设为默认。', 422)
-            if state == 'active' and (make_default or default is None):
-                default = id
-            if default:
-                db.execute('INSERT INTO workspace_preference(owner,workspace) VALUES (?,?) ON CONFLICT(owner) DO UPDATE SET workspace=excluded.workspace', (owner, default))
-            else:
-                db.execute('DELETE FROM workspace_preference WHERE owner=?', (owner,))
             self._event(db, id, owner, '工作空间配置或启用状态已更新')
         return {'id': id, 'inaccessiblePaths': [path for path, result in fresh_checks.items() if not result['accessible']]}
 

@@ -181,22 +181,24 @@ def test_configuration_api_readonly_copy_and_conflict(portal):
     assert c.put('/api/v1/configuration/skills/customer_skill',json={'content':content,'revision':item['revision']}).status_code==409
 
 
-def test_default_workspace_is_durable_and_uses_workspace_revision(portal):
+def test_legacy_default_workspace_preference_no_longer_controls_workspaces(portal):
     c, service, owner = portal
     before = c.get('/api/v1/workbench').json()
-    assert before['defaultWorkspace'] == workspace_id(c, 'HIS')
-    ws = next(w for w in before['workspaces'] if w['id'] == workspace_id(c, 'CIS'))
-    response = c.patch(f"/api/v1/workspaces/{workspace_id(c, 'CIS')}", json={
-        'isDefault': True, 'expectedRevision': ws['revision']})
+    first, second = before['workspaces']
+    assert 'defaultWorkspace' not in before
+    with service.db() as db:
+        assert db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_preference'").fetchone() is None
+        db.execute('CREATE TABLE workspace_preference (owner TEXT PRIMARY KEY, workspace TEXT NOT NULL)')
+        db.execute('INSERT INTO workspace_preference VALUES (?, ?)', (owner, first['id']))
+    assert PortalService(service.root, ROOT).board(owner)['workspaces'] == before['workspaces']
+    url = f"/api/v1/workspaces/{first['id']}"
+    assert c.patch(url, json={'isDefault': True, 'expectedRevision': first['revision']}).status_code == 422
+    response = c.patch(url, json={'paused': True, 'expectedRevision': first['revision']})
     assert response.status_code == 200, response.text
-    assert c.get('/api/v1/workbench').json()['defaultWorkspace'] == workspace_id(c, 'CIS')
-    assert c.patch(f"/api/v1/workspaces/{workspace_id(c, 'CIS')}", json={
-        'isDefault': True, 'expectedRevision': ws['revision']}).status_code == 409
-    owner = c.get('/api/v1/session').json()['user']['id']
-    reopened = PortalService(service.root, ROOT)
-    assert reopened.board(owner)['defaultWorkspace'] == workspace_id(c, 'CIS')
-    assert reopened.board('another-user')['defaultWorkspace'] == ''
-    assert c.patch('/api/v1/workspaces/missing', json={'isDefault': True}).status_code == 404
+    board = c.get('/api/v1/workbench').json()
+    assert 'defaultWorkspace' not in board
+    assert board['workspaces'][0]['paused'] is True
+    assert board['workspaces'][1] == second
 
 
 def test_workspace_knowledge_references_and_distinct_id(portal, tmp_path):
@@ -207,7 +209,7 @@ def test_workspace_knowledge_references_and_distinct_id(portal, tmp_path):
     }).json()
     payload = {'shortName': 'LAB', 'name': '检验协同', 'description': '检验需求',
                'knowledgeDirectories': [str(tmp_path / 'private.md')],
-               'knowledgeSourceIds': [source['id']], 'isDefault': True}
+               'knowledgeSourceIds': [source['id']]}
     created = c.post('/api/v1/workspaces', json=payload)
     assert created.status_code == 201, created.text
     space_id = created.json()['id']
@@ -223,7 +225,6 @@ def test_workspace_knowledge_references_and_distinct_id(portal, tmp_path):
     assert workspace['shortName'] == 'LAB'
     assert workspace['knowledgeDirectories'] == payload['knowledgeDirectories']
     assert workspace['knowledgeSources'] == [{'id': source['id'], 'name': '公司规范'}]
-    assert board['defaultWorkspace'] == space_id
     assert c.get('/api/v1/workspaces/knowledge-sources').json()['items'] == workspace['knowledgeSources']
     assert c.get(f"/api/v1/knowledge-sources/{source['id']}/references").json()['items'][0]['id'] == space_id
 
@@ -266,10 +267,7 @@ def test_workspace_disable_rechecks_pending_and_reenable_preserves_configuration
     c, _, _ = portal
     workspace = c.get('/api/v1/workbench').json()['workspaces'][0]
     url = f"/api/v1/workspaces/{workspace['id']}"
-    successor = workspace_id(c, 'CIS')
-    assert c.patch(url, json={'paused': True, 'expectedRevision':workspace['revision']}).status_code == 422
-    assert c.patch(url, json={'paused': True, 'expectedRevision':workspace['revision'], 'replacementDefault': successor}).status_code == 200
-    assert c.get('/api/v1/workbench').json()['defaultWorkspace'] == successor
+    assert c.patch(url, json={'paused': True, 'expectedRevision': workspace['revision']}).status_code == 200
     disabled = c.get('/api/v1/workbench').json()['workspaces'][0]
     assert disabled['paused'] is True
     assert disabled['name'] == workspace['name']
@@ -367,21 +365,19 @@ def test_enabled_skill_blocks_source_template_and_state_bypasses(portal):
     assert c.put(source_endpoint, json={'content': content, 'revision': current['revision']}).status_code == 200
 
 
-def test_default_handoff_to_empty_and_reenable(portal):
+def test_disable_all_workspaces_and_reenable(portal):
     c, service, owner = portal
     first, second = service.board(owner)['workspaces']
     first_url = f"/api/v1/workspaces/{first['id']}"
     second_url = f"/api/v1/workspaces/{second['id']}"
     edited = c.patch(second_url, json={
-        'name': '其他工作空间', 'isDefault': False, 'expectedRevision': second['revision'],
+        'name': '其他工作空间', 'expectedRevision': second['revision'],
     })
     assert edited.status_code == 200, edited.text
-    assert service.board(owner)['defaultWorkspace'] == first['id']
     second = service.board(owner)['workspaces'][1]
     assert c.patch(second_url, json={'paused': True, 'expectedRevision': second['revision']}).status_code == 200
     assert c.patch(first_url, json={'paused': True, 'expectedRevision': first['revision']}).status_code == 200
     cleared = service.board(owner)
-    assert cleared['defaultWorkspace'] == ''
     assert all(w['paused'] for w in cleared['workspaces'])
     assert c.patch(second_url, json={'paused': False, 'expectedRevision': cleared['workspaces'][1]['revision']}).status_code == 200
-    assert service.board(owner)['defaultWorkspace'] == second['id']
+    assert [w['id'] for w in service.board(owner)['workspaces'] if not w['paused']] == [second['id']]

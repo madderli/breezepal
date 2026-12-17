@@ -8,7 +8,6 @@ import {
   Pause,
   Play,
   Settings2,
-  Star,
   SquareCheck,
 } from "lucide-react";
 import "./workspace-card.css";
@@ -17,7 +16,6 @@ export type WorkspaceCardData = {
   name: string;
   description: string;
   directories: string[];
-  isDefault: boolean;
   enabled: boolean;
   pending: { related: boolean }[];
 };
@@ -51,7 +49,7 @@ export function WorkspaceCard({
   const related = w.pending.filter((t) => t.related).length;
   return (
     <article
-      className={`wcd-card ${w.isDefault ? "is-default" : ""} ${w.enabled ? "" : "is-disabled"}`}
+      className={`wcd-card ${w.enabled ? "" : "is-disabled"}`}
       aria-label={`${w.id} ${w.name}`}
       data-tone={tone}
       onDoubleClick={(e) => {
@@ -78,12 +76,6 @@ export function WorkspaceCard({
       <p className="wcd-description" title={w.description}>
         {w.description || "暂未添加工作空间描述"}
       </p>
-      <div className="wcd-default-line">
-        <span className={`wcd-default ${w.isDefault ? "selected" : ""}`}>
-          <Star size={13} aria-hidden="true" />
-          {w.isDefault ? "默认工作空间" : "非默认工作空间"}
-        </span>
-      </div>
       <div className="wcd-details">
         <div className="wcd-detail-row wcd-knowledge">
           <span className="wcd-detail-label">知识来源</span>
