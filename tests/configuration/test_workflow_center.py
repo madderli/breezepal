@@ -24,6 +24,7 @@ def test_persistence_enable_pause_and_conflict(api):
     assert response.status_code==200,response.text
     item=response.json();identity=item['id']
     assert item['state']=='draft'
+    assert c.get('/api/v1/tasks/options').json()['workflows'] == []
     projection=app.state.workflow_center.root/(identity+'.md')
     assert not projection.exists()
     checked=c.post(f'/api/v1/workflow-center/{identity}/actions',json={'action':'validate','revision':item['revision']})
@@ -33,6 +34,12 @@ def test_persistence_enable_pause_and_conflict(api):
     enabled=c.post(f'/api/v1/workflow-center/{identity}/actions',json={'action':'enable','revision':item['revision']})
     assert enabled.status_code==200,enabled.text
     assert enabled.json()['state']=='published',enabled.text
+    choices = c.get('/api/v1/tasks/options').json()
+    assert [flow['id'] for flow in choices['workflows']] == [identity]
+    assert choices['workflows'][0]['steps'][0]['outputs'] == [
+        {'id': 'skill_result', 'filename': 'skill-result.md', 'deliverable': False},
+    ]
+    assert choices['skills'][0]['outputs'] == choices['workflows'][0]['steps'][0]['outputs']
     from breezepal.configuration.loader import load_workflow_definition
     flow=load_workflow_definition(projection)
     assert flow.input_requirements==''
@@ -42,6 +49,7 @@ def test_persistence_enable_pause_and_conflict(api):
     paused=c.post(f'/api/v1/workflow-center/{identity}/actions',json={'action':'pause','revision':item['revision']})
     assert paused.status_code==200,paused.text
     assert not projection.exists()
+    assert c.get('/api/v1/tasks/options').json()['workflows'] == []
     assert c.get('/api/v1/workflow-center').json()['items'][0]['state']=='paused'
     assert c.put(f'/api/v1/workflow-center/{identity}',json={'definition':definition(),'revision':'stale'}).status_code==409
 

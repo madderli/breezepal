@@ -83,7 +83,7 @@ npm run dev --prefix src/frontend
 | macOS／Linux | `~/.breezepal/` |
 | Windows | 当前用户目录下的 `.breezepal`，通常为 `%USERPROFILE%\.breezepal` |
 
-从旧版升级时，已存在的 `~/.beivymate/` 原地沿用，避免影响已登记文件的路径。已有系统凭据和旧技能配置可继续读取。
+升级前请备份原数据，确认数据目录、技能配置与系统凭据均已迁移到 BreezePal 后再启动。
 
 目录内容按模块逐步建立，不要求首次安装时全部存在：
 
@@ -102,7 +102,7 @@ npm run dev --prefix src/frontend
 .venv/bin/python -m breezepal.application.web --data-dir "/absolute/path/to/breezepal-data"
 ```
 
-Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设置 `BREEZEPAL_DATA_DIR`；命令行 `--data-dir` 优先。`BREEZEPAL_SKILLS_DIR` 可单独覆盖技能目录，启用后必须额外备份该目录。旧版 `BEIVYMATE_DATA_DIR`、`BEIVYMATE_SKILLS_DIR` 和 `BEIVYMATE_API_TARGET` 仍可用，新变量优先。
+Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设置 `BREEZEPAL_DATA_DIR`；命令行 `--data-dir` 优先。`BREEZEPAL_SKILLS_DIR` 可单独覆盖技能目录，启用后必须额外备份该目录。升级前请将自定义环境变量前缀更新为 `BREEZEPAL_`，包括前端代理地址 `BREEZEPAL_API_TARGET`。
 
 不要把用户数据放进源码仓库、安装目录或由安装器替换的目录。换一个数据目录相当于打开另一份本机数据，不会自动搬迁原账户和任务。
 
@@ -163,7 +163,7 @@ Windows 使用对应的 `.venv\Scripts\python.exe` 和绝对路径。也可设�
 
 ### 8.1 单独备份技能
 
-当前可手工复制整个技能目录：默认是用户数据根目录下的skills/；若使用BREEZEPAL_SKILLS_DIR，以实际覆盖目录为准。请先退出程序，再完整复制，包含每个包的SKILL.md、参考资料、模板、脚本等资源，以及隐藏的 `.breezepal.json` 应用配置（旧包为 `.beivymate.json`）。只保存SKILL.md可能遗漏运行所需资源和展示信息。
+当前可手工复制整个技能目录：默认是用户数据根目录下的skills/；若使用BREEZEPAL_SKILLS_DIR，以实际覆盖目录为准。请先退出程序，再完整复制，包含每个包的SKILL.md、参考资料、模板、脚本等资源，以及隐藏的 `.breezepal.json` 应用配置。只保存SKILL.md可能遗漏运行所需资源和展示信息。
 
 将备份放在技能扫描目录之外，避免被重复发现。需要防范硬盘损坏或电脑丢失时，再复制到其他磁盘、移动硬盘或用户自己的备份位置；同一硬盘的副本主要用于误操作恢复，不等于设备故障保护。
 

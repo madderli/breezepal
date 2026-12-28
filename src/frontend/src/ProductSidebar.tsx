@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccountAvatar } from "./components";
-import { ProductBrandArtwork } from "./BrandWordmark";
 import "./product-sidebar.css";
 
 type IconName =
@@ -9,7 +8,6 @@ type IconName =
   | "workspaces"
   | "skills"
   | "workflows"
-  | "analytics"
   | "settings"
   | "logout"
   | "chevron"
@@ -45,7 +43,6 @@ export function SidebarIcon({
     workflows: (
       <path d="M6 3v8a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v4M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
     ),
-    analytics: <path d="M4 20h16M7 16v-5M12 16V5M17 16V8" />,
     settings: (
       <>
         <path d="M4 7h3M11 7h9M4 17h9M17 17h3" />
@@ -196,12 +193,14 @@ export default function ProductSidebar({
         aria-label="产品导航"
       >
         <header className="ps-topbar">
-          <ProductBrandArtwork variant="dark" />
-          {(roleControl || roleLabel) && (
-            <div className="ps-role-wrap">
-              {roleControl || <span className="ps-role-pill" title="当前角色">{roleLabel}</span>}
-            </div>
-          )}
+          <img
+            className="ps-brand"
+            src="/breezepal-home-logo.png"
+            alt="BreezePal"
+            width="2172"
+            height="724"
+          />
+          {roleControl && <div className="ps-role-wrap">{roleControl}</div>}
           <button className="ps-close" aria-label="关闭导航" onClick={close}>
             <SidebarIcon name="close" size={18} />
           </button>
@@ -300,7 +299,6 @@ export default function ProductSidebar({
             {[
               ["skills", "技能中心"],
               ["workflows", "工作流"],
-              ["analytics", "分析统计"],
             ].map(([page, label]) => (
               <button
                 key={page}
@@ -309,7 +307,7 @@ export default function ProductSidebar({
                 onClick={() => navigate(page)}
               >
                 <SidebarIcon
-                  name={page as "skills" | "workflows" | "analytics"}
+                  name={page as "skills" | "workflows"}
                   size={18}
                 />
                 <span>{label}</span>
@@ -327,7 +325,7 @@ export default function ProductSidebar({
             <AccountAvatar name={userName} />
             <span className="ps-account-copy">
               <strong>{userName}</strong>
-              <small>个人账户</small>
+              <small title={roleLabel}>{roleLabel || "个人账户"}</small>
             </span>
           </button>
           <div className="ps-account-actions">

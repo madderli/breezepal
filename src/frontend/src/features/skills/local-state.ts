@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 
 const prefix = "breezepal.ui.v1.";
-const legacyPrefix = "beivymate.ui.v1.";
 
 export function readStoredPreference(key: string) {
-  return localStorage.getItem(prefix + key) ?? localStorage.getItem(legacyPrefix + key);
+  return localStorage.getItem(prefix + key);
 }
 export function readLocal<T>(
   key: string,

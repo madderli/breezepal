@@ -86,6 +86,12 @@ class RunService:
             db.execute('INSERT INTO events(owner,run,task,status,message,at,unread,actor,step) VALUES(?,?,?,?,?,?,?,?,?)',
                        (row['owner'], row['id'], row['task'], status, message, now(), int(status in NOTICE), actor, step))
 
+    def _check_predecessors(self, db, owner, task):
+        for predecessor in self.portal.task_predecessors(task):
+            if not db.execute("SELECT 1 FROM runs WHERE owner=? AND task=? AND status='completed'",
+                              (owner, predecessor)).fetchone():
+                raise IdentityError(f'请先完成前置任务 {predecessor}。', 409)
+
     def create(self, owner, task, key, expected_revision):
         if not key or len(key) > 160:
             raise IdentityError('启动需要有效幂等标识', 422)
@@ -108,6 +114,7 @@ class RunService:
                 raise IdentityError('此任务已有未结束的运行', 409)
             if db.execute("SELECT 1 FROM runs WHERE owner=? AND task=? AND status='completed'", (owner, task)).fetchone():
                 raise IdentityError('已完成任务不能重新执行，请复制配置创建新任务。', 409)
+            self._check_predecessors(db, owner, task)
             identity = uuid.uuid4().hex
             directory = self.directory / identity
             directory.mkdir(mode=0o700)
@@ -133,6 +140,10 @@ class RunService:
             rows = db.execute('SELECT * FROM runs WHERE owner=? ORDER BY created DESC', (owner,)).fetchall()
             return [dict(r) for r in rows if task is None or r['task'] == task]
 
+    def step_view(self, context, step):
+        definition = context.get('skill_packages', {}).get(step.skill, {}).get('definition', {})
+        return {**step.model_dump(), 'name': definition.get('name') or self.portal.skill_name(step.skill)}
+
     def detail(self, owner, identity):
         with self.db() as db:
             row = dict(self.row(db, owner, identity))
@@ -146,12 +157,13 @@ class RunService:
                        events=[], warnings=[], reviewSubject=None,
                        error='运行检查点不可读取，请保留数据并核实；不能自动重放。')
             return row
-        row.update(index=state.index, steps=[s.model_dump() for s in state.workflow.resolved_steps()],
+        row.update(index=state.index, steps=[self.step_view(context, s) for s in state.workflow.resolved_steps()],
                    subjectHash=state.subject_hash, checkpointStatus=state.status,
                    decisions=[d.model_dump(mode='json') for d in state.decisions],
                    snapshot=context.get('portal_snapshot'), outputDirectory=context.get('task_output_directory'),
                    models={key: value.get('resolved_model') for key, value in context.get('skill_packages', {}).items()},
-                   artifacts=context.get('document_outputs', {}))
+                   artifacts=context.get('document_outputs', {}),
+                   outputRoutes=context.get('task_output_routes', {}))
         with self.db() as db:
             row['events'] = [dict(item) for item in db.execute('SELECT * FROM events WHERE owner=? AND run=? ORDER BY id', (owner, identity))]
         row.pop('decision', None)
@@ -184,8 +196,11 @@ class RunService:
             if action == 'start':
                 if row['status'] != 'prepared':
                     raise IdentityError('只能启动已准备的运行', 409)
+                self._check_predecessors(db, owner, row['task'])
                 self.transition(db, row, 'queued', actor=owner)
             elif action in {'pause', 'stop'}:
+                if action == 'pause' and row['status'] not in {'running', 'queued'}:
+                    raise IdentityError('只能暂停执行中的任务。', 409)
                 if row['status'] == 'running':
                     db.execute('UPDATE runs SET control=? WHERE id=?', (action, identity))
                     db.execute('INSERT INTO events(owner,run,task,status,message,at,unread,actor) VALUES(?,?,?,?,?,?,0,?)',
@@ -229,21 +244,30 @@ class RunService:
             return result
 
     def project_board(self, owner, board):
-        mapping = {'prepared': 'pending', 'queued': 'queued', 'running': 'running',
-                   'waiting_review': 'review', 'waiting_authorization': 'authorization',
-                   'waiting_input': 'blocked', 'paused': 'paused', 'completed': 'completed',
-                   'failed': 'failed', 'rejected': 'stopped', 'stopped': 'stopped', 'uncertain': 'uncertain'}
+        # Worker checkpoints retain precise causes and command guards.
+        mapping = {'prepared': 'pending', 'queued': 'running', 'running': 'running',
+                   'waiting_review': 'review', 'waiting_authorization': 'review',
+                   'waiting_input': 'review', 'paused': 'paused', 'completed': 'completed',
+                   'failed': 'failed', 'rejected': 'review', 'stopped': 'review', 'uncertain': 'review'}
+        reasons = {'queued': '已提交执行，等待调度', 'waiting_review': '请确认步骤结果',
+                   'waiting_authorization': '请确认是否授权执行', 'waiting_input': '请补充执行结果',
+                   'uncertain': '运行中断，请先核实实际执行结果',
+                   'stopped': '上次运行已中止，请决定是否重新执行',
+                   'rejected': '步骤未通过，请核对后决定是否重新执行'}
         records = self.list(owner)
+        completed = {run['task'] for run in records if run['status'] == 'completed'}
         for task in board['tasks']:
+            task['blockedBy'] = [link['taskId'] for link in task.get('relationships', [])
+                                 if link['direction'] == 'predecessor' and link['taskId'] not in completed]
             history = [r for r in records if r['task'] == task['id']]
             if not history:
                 continue
             latest = history[0]
-            actions = ['close'] if not task.get('closedAt') and all(r['status'] in TERMINAL for r in history) else []
+            actions = ['close'] if not task.get('closedAt') and all(r['status'] not in {'queued', 'running'} for r in history) else []
             try:
                 state = Checkpoint.load(self.path(latest['id']))
             except (OSError, ValueError):
-                task.update(runId=latest['id'], status='uncertain', allowedActions=actions,
+                task.update(runId=latest['id'], status='closed' if task.get('closedAt') else 'review', allowedActions=actions,
                             configurationIssue='运行检查点不可读取，请查看运行记录并核实')
                 continue
             task['runId'] = latest['id']
@@ -252,10 +276,14 @@ class RunService:
                  **({'finishedAt': r['updated']} if r['status'] in TERMINAL else {})}
                 for r in history
             ]
-            task['status'] = mapping[latest['status']]
+            task['status'] = 'closed' if task.get('closedAt') else mapping[latest['status']]
+            if not task.get('closedAt'):
+                task['statusReason'] = reasons.get(latest['status'], '')
+                task['awaitingStepReview'] = latest['status'] == 'waiting_review'
             task['allowedActions'] = actions
+            context = AgentContext.restore(state.context)
             task['steps'] = [
-                {'id': step.id, 'name': step.skill, 'skill': step.skill,
+                {'id': step.id, 'name': self.step_view(context, step)['name'], 'skill': step.skill,
                  'status': 'completed' if i < state.index else mapping[latest['status']] if i == state.index else 'pending',
                  'detail': latest['error'] if i == state.index else '', 'review': step.review_mode == 'manual'}
                 for i, step in enumerate(state.workflow.resolved_steps())]
@@ -305,6 +333,11 @@ class RunService:
                     self.transition(db, candidate, 'failed', '所属任务或工作区不可用')
                     continue
                 if workspace_status != 'paused':
+                    try:
+                        self._check_predecessors(db, candidate['owner'], candidate['task'])
+                    except IdentityError as exc:
+                        self.transition(db, candidate, 'paused', str(exc))
+                        continue
                     row = dict(candidate)
                     self.transition(db, row, 'running')
                     break

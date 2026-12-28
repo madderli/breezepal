@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BreezePal · 任务详情 Demo</title>
+  <link rel="stylesheet" href="demo.css">
+  <script src="scenarios.js" defer></script>
+  <script src="execution.js" defer></script>
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <img class="brand" src="../../src/frontend/public/breezepal-brand-dark.png" alt="BreezePal">
+      <div class="demo-tag">任务体验 Demo</div>
+      <nav aria-label="工作区">
+        <span class="nav-label">工作区</span>
+        <button type="button" data-center>任务中心</button>
+        <div id="workspace-nav"></div>
+      </nav>
+      <nav class="side-tools" aria-label="工具">
+        <span class="nav-label">工具</span>
+        <button type="button" data-library="workflow">我的工作流</button>
+        <button type="button" data-library="skill">我的技能库</button>
+      </nav>
+      <div class="account"><span>林</span><div><strong>林晓</strong><small>测试工程师</small></div></div>
+    </aside>
+    <main class="main">
+      <header class="app-header">
+        <button type="button" data-center aria-label="返回任务中心">‹ 任务中心</button>
+        <span id="breadcrumb"></span>
+        <small>任务详情 Demo</small>
+      </header>
+      <div id="screen"></div>
+    </main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <header><h2 id="dialog-title"></h2><button type="button" data-dismiss aria-label="关闭">×</button></header>
+    <div id="dialog-content"></div>
+  </dialog>
+</body>
+</html>

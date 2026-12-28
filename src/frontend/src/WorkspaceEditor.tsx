@@ -93,6 +93,8 @@ export type WorkspaceDraft = {
   id: string;
   name: string;
   description: string;
+  products?: string;
+  projects?: string;
   knowledgeSourceIds?: string[];
   directories: string[];
   pending: { name: string; status: string }[];
@@ -214,11 +216,7 @@ export function WorkspaceEditor({
     >
       <form onSubmit={submit} noValidate>
         <div className="wsd-form-scroll">
-          <p className="wsd-intro">
-            {locked
-              ? "这里保留着当前任务使用的工作空间配置。"
-              : "给工作一个清晰的归属，并按需配置常用知识。"}
-          </p>
+          {locked && <p className="wsd-intro">这里保留着当前任务使用的工作空间配置。</p>}
           {locked ? (
             <div className="wsd-lock-notice">
               <LockKeyhole size={18} />
@@ -281,6 +279,24 @@ export function WorkspaceEditor({
                     onChange={(e) => patch("name", e.target.value)}
                     placeholder="例如 医院业务协同工作空间"
                     maxLength={120}
+                  />
+                </label>
+              </div>
+              <div className="wsd-associations">
+                <label>
+                  关联产品
+                  <input
+                    value={value.products ?? ""}
+                    onChange={(e) => patch("products", e.target.value)}
+                    placeholder="多个产品用 / 隔开"
+                  />
+                </label>
+                <label>
+                  关联项目
+                  <input
+                    value={value.projects ?? ""}
+                    onChange={(e) => patch("projects", e.target.value)}
+                    placeholder="多个项目用 / 隔开"
                   />
                 </label>
               </div>

@@ -5,18 +5,16 @@ from pathlib import Path
 import shutil
 
 
+
 def app_setting(name: str) -> str | None:
-    return os.environ.get(f'BREEZEPAL_{name}') or os.environ.get(f'BEIVYMATE_{name}')
+    return os.environ.get(f'BREEZEPAL_{name}')
 
 
 def data_directory():
     configured = app_setting('DATA_DIR')
     if configured:
         return Path(configured).expanduser().resolve()
-    home = Path.home()
-    legacy = home / '.beivymate'
-    # Keep existing absolute references valid by opening the legacy root in place.
-    return (legacy if legacy.is_dir() else home / '.breezepal').resolve()
+    return (Path.home() / '.breezepal').resolve()
 
 
 @dataclass(frozen=True)

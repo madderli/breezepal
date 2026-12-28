@@ -42,12 +42,15 @@ def create_tester_agent(
     skill_policy=None,
     skill_model_resolver=None,
     builtin_skill_root: Path | None = None,
+    workflow_definition=None,
 ) -> TesterAgent:
 
     from breezepal.configuration.skill_package import SkillCatalog
     from breezepal.runtime.configured_skill import ConfiguredSkill
-    catalog = SkillCatalog(builtin_skill_root if builtin_skill_root is not None else TEMPLATE_ROOT, custom_skill_root or Path(workflow_path).resolve().parent.parent / 'skills', publication_policy=skill_policy)
-    definition = load_workflow_definition(Path(workflow_path))
+    definition = workflow_definition or load_workflow_definition(Path(workflow_path))
+    catalog = SkillCatalog(builtin_skill_root if builtin_skill_root is not None else TEMPLATE_ROOT,
+                           custom_skill_root or Path(workflow_path).resolve().parent.parent / 'skills',
+                           publication_policy=skill_policy, requested=definition.steps)
     skill_registry = SkillRegistry()
     resolved_steps=definition.resolved_steps()
     import hashlib
@@ -60,7 +63,7 @@ def create_tester_agent(
         registrations[registry_id]=True
         spec = catalog.get(identity)
         if step.model:spec=spec.model_copy(update={'model':step.model})
-        if spec.role != 'tester':
+        if spec.executor != 'instructions' and spec.role not in ('tester', 'common'):
             raise ValueError('Skill 不属于当前角色：' + identity)
         selected_gateway, selected_model = gateway, model
         resolved = skill_model_resolver(spec) if skill_model_resolver and spec.executor != 'test_execution' else None
@@ -97,6 +100,9 @@ def create_tester_agent(
             if spec.model:
                 raise ValueError('测试执行使用已注册的执行工具，不调用模型')
             executor = TestExecutionSkill(execution_service)
+        elif executor_id == 'instructions':
+            from breezepal.runtime.instruction_skill import InstructionSkill
+            executor = InstructionSkill(selected_gateway, selected_model)
         elif executor_id == 'test_report':
             from breezepal.reporting.report import ReportService
             from breezepal.agent.tester.skills.test_report import TestReportSkill
@@ -130,6 +136,9 @@ def create_tester_agent(
         runtime_steps=[step.model_copy(update={'skill':registry_identity(step)}) if step.model else step for step in resolved_steps]
         definition=definition.model_copy(update={'steps':[s.skill for s in runtime_steps],'step_definitions':runtime_steps})
         workflow=Workflow(definition,skill_registry.resolve([s.skill for s in runtime_steps]),Path(workflow_path).resolve().parent)
+    elif workflow_definition is not None:
+        from breezepal.runtime.workflow import Workflow
+        workflow = Workflow(definition, skill_registry.resolve(definition.steps), Path(workflow_path).parent)
     else:
         workflow = runtime.load_workflow(workflow_path)
 

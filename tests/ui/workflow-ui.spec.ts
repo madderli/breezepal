@@ -199,9 +199,9 @@ test("legacy workflow data is migrated without losing references or task status"
 }) => {
   await page.goto(entry);
   await page.evaluate(() => {
-    localStorage.removeItem("beivymate.ui.v1.workflow-library");
+    localStorage.removeItem("breezepal.ui.v1.workflow-library");
     localStorage.setItem(
-      "beivymate.ui.v1.workflows",
+      "breezepal.ui.v1.workflows",
       JSON.stringify([
         {
           id: "legacy",
@@ -224,7 +224,7 @@ test("legacy workflow data is migrated without losing references or task status"
   await page.reload();
   await expect(page.locator(".wf-card")).toHaveCount(1);
   await page.evaluate(() =>
-    localStorage.setItem("beivymate.ui.v1.workflow-library", "[{}]"),
+    localStorage.setItem("breezepal.ui.v1.workflow-library", "[{}]"),
   );
   await page.reload();
   await expect(page.locator(".wf-card")).toContainText("迁移保留的工作流");

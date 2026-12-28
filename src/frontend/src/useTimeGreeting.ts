@@ -28,15 +28,21 @@ export function useTimeGreeting() {
       : ["Good evening", "晚上好"];
 }
 
-export function useWorkspaceGreeting() {
+export type AgentDaypart = "night" | "morning" | "noon" | "afternoon" | "evening";
+
+export function useWorkspaceGreetingDetails(): { daypart: AgentDaypart; greeting: string } {
   const minutes = useLocalMinutes();
   if (minutes < 420)
-    return "凌晨好！这个时刻也别忘了照顾自己，我们按自己的节奏推进。";
-  if (minutes < 690) return "早上好！新的一天，我们从最需要关注的工作开始。";
+    return { daypart: "night", greeting: "凌晨好！这个时刻也别忘了照顾自己，我们按自己的节奏推进。" };
+  if (minutes < 690) return { daypart: "morning", greeting: "早上好！新的一天，我们从最需要关注的工作开始。" };
   if (minutes < 780)
-    return "中午好！忙碌之余也记得休息，我们一起梳理接下来的工作。";
-  if (minutes < 1080) return "下午好！继续稳稳推进，把今天的目标一点点完成。";
-  return "晚上好！辛苦了一天，我们把接下来的工作有序安排好。";
+    return { daypart: "noon", greeting: "中午好！忙碌之余也记得休息，我们一起梳理接下来的工作。" };
+  if (minutes < 1080) return { daypart: "afternoon", greeting: "下午好！继续稳稳推进，把今天的目标一点点完成。" };
+  return { daypart: "evening", greeting: "晚上好！辛苦了一天，我们把接下来的工作有序安排好。" };
+}
+
+export function useWorkspaceGreeting() {
+  return useWorkspaceGreetingDetails().greeting;
 }
 
 export function useTaskGreeting() {

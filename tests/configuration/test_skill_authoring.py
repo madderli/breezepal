@@ -226,7 +226,7 @@ def test_clean_skill_config_fingerprint_legacy_conversion_and_model_replacement(
     assert settings.exists() and all(not f['path'].startswith('.') for f in s['files'])
     assert c.post('/api/v1/skill-authoring/identifier',json={'name':'需求理解'}).json()['id']=='requirement-understanding'
     # Older packages remain readable; only an explicit save converts their storage.
-    extra={k.replace('breezepal-', 'beivymate-', 1): v for k, v in skill_settings(draft()).items()};settings.unlink()
+    extra=skill_settings(draft());settings.unlink()
     entry.write_text(entry.read_text().replace('---\n\n','metadata: '+json.dumps(extra,ensure_ascii=False)+'\n---\n\n'))
     old=c.get('/api/v1/skill-authoring/'+s['id']).json();assert old['name']==s['name']
     value=draft();value['revision']=old['revision'];s=save(c,value)
@@ -350,14 +350,9 @@ def test_existing_hidden_settings_keep_original_publication_fingerprint(api):
     item = save(c)
     entry = app.state.paths.skills / item['id'] / 'SKILL.md'
     current_settings = entry.parent / '.breezepal.json'
-    legacy_settings = entry.parent / '.beivymate.json'
-    data = {key.replace('breezepal-', 'beivymate-', 1): value
-            for key, value in json.loads(current_settings.read_bytes()).items()}
-    raw = json.dumps(data, ensure_ascii=False).encode()
-    current_settings.unlink()
-    legacy_settings.write_bytes(raw)
+    raw = current_settings.read_bytes()
     fingerprint = hashlib.sha256(
-        b'.beivymate.json' + hashlib.sha256(raw).digest()
+        b'.breezepal.json' + hashlib.sha256(raw).digest()
         + b'SKILL.md' + hashlib.sha256(entry.read_bytes()).digest()
     ).hexdigest()
     registry = app.state.skill_center.registry
@@ -368,8 +363,56 @@ def test_existing_hidden_settings_keep_original_publication_fingerprint(api):
     assert published['revision'] == fingerprint
     assert published['name'] == item['name']
     assert published['state'] == 'published'
-    assert legacy_settings.read_bytes() == raw
+    assert current_settings.read_bytes() == raw
     paused = action(c, published, 'pause').json()
     assert paused['state'] == 'paused'
-    assert save(c, {**draft(), 'revision': paused['revision']})['state'] == 'draft'
-    assert current_settings.is_file() and not legacy_settings.exists()
+    unchanged = save(c, {**draft(), 'revision': paused['revision']})
+    assert unchanged['state'] == 'paused'
+    assert unchanged['revision'] == fingerprint
+    changed = save(c, {**draft(), 'revision': fingerprint, 'name': '项目会议纪要'})
+    assert changed['state'] == 'draft'
+    assert changed['revision'] != fingerprint
+    assert current_settings.is_file()
+
+def test_published_instruction_skill_can_run_as_a_task(api, monkeypatch, tmp_path):
+    import json
+    from breezepal.runtime.llm.models import LLMResponse
+
+    c, app, _ = api
+    model(c)
+    item = save(c)
+    assert action(c, item, 'validate').status_code == 200
+    assert action(c, item, 'publish').status_code == 200
+    workspace = c.post('/api/v1/workspaces', json={'shortName': 'OPS', 'name': '运营空间'}).json()['id']
+    choices = c.get('/api/v1/tasks/options').json()['skills']
+    assert any(skill['id'] == item['id'] for skill in choices)
+    delivery = tmp_path / 'customer-deliverables'
+    setting = {'stepId': 'skill', 'outputId': 'skill_result', 'deliverable': True, 'directory': str(delivery)}
+    response = c.post('/api/v1/tasks', data={
+        'title': '会议纪要', 'workspace': workspace, 'skill': item['id'], 'executionType': 'skill',
+        'description': '会议决定下周提交验收材料。', 'reviewMode': 'combination',
+        'reviewSteps': '["skill:manual"]',
+        'outputSettings': json.dumps([setting]),
+    }, headers={'idempotency-key': 'direct-skill'})
+    assert response.status_code == 201, response.text
+    task = c.get('/api/v1/workbench').json()['tasks'][0]
+
+    def answer(_, request):
+        assert '会议决定' in request.messages[-1].content
+        return LLMResponse(model=request.model, content='## 行动项\n下周提交验收材料。')
+
+    monkeypatch.setattr('breezepal.models.runtime.FrozenGateway.chat', answer)
+    prepared = c.post(f"/api/v1/tasks/{task['id']}/runs",
+                      json={'expectedRevision': task['revision']}, headers={'idempotency-key': 'prepare-skill'})
+    assert prepared.status_code == 202, prepared.text
+    run = prepared.json()['id']
+    assert c.post(f'/api/v1/runs/{run}/commands', json={'action': 'start'},
+                  headers={'idempotency-key': 'start-skill'}).status_code == 202
+    assert app.state.runs.tick()
+    result = c.get(f'/api/v1/runs/{run}').json()
+    assert result['status'] == 'waiting_review', result['error']
+    assert '下周提交验收材料' in result['reviewSubject']
+    assert result['snapshot']['task']['outputSettings'] == [setting]
+    assert result['outputRoutes']['skill']['skill_result']['deliverable']
+    exported, = delivery.rglob('skill-result.md')
+    assert '下周提交验收材料' in exported.read_text()

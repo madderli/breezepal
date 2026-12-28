@@ -41,6 +41,9 @@ dist/
 
 # Docs
 docs/
+!/docs/
+/docs/*
+!/docs/workspace-task-confirmed-design.md
 # Frontend dependencies and test artifacts
 node_modules/
 playwright-report/
@@ -49,7 +52,6 @@ test-results/
 
 # Local identity/runtime data
 .breezepal/
-.beivymate/
 *.sqlite3
 *.sqlite3-journal
 *.sqlite3-wal

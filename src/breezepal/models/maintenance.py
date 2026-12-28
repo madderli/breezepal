@@ -12,7 +12,7 @@ import tempfile
 import uuid
 from breezepal.identity.service import IdentityError
 from breezepal.markdown.metadata import read_markdown
-from breezepal.configuration.skill_authoring import LEGACY_SETTINGS_FILE, SETTINGS_FILE, skill_settings_path
+from breezepal.configuration.skill_authoring import SETTINGS_FILE
 from breezepal.scheduling.locking import exclusive_file
 
 
@@ -251,15 +251,14 @@ class ModelMaintenance:
                         if path.is_symlink(): raise ValueError('配置文件不能为符号链接')
                         content=new_files.get(str(path),path.read_text())
                         value=replacement if apply else source
-                        settings_path = skill_settings_path(path.parent) if kind == 'skill' else None
+                        settings_path = path.parent / SETTINGS_FILE if kind == 'skill' else None
                         if settings_path is not None and settings_path.is_symlink():
                             raise ValueError('技能配置不能为符号链接')
                         if settings_path is not None and settings_path.exists():
                             settings = json.loads(new_files.get(str(settings_path), settings_path.read_text(encoding='utf-8')))
-                            model_key = 'breezepal-model' if 'breezepal-format' in settings else 'beivymate-model'
-                            pref = json.loads(settings[model_key])
+                            pref = json.loads(settings['breezepal-model'])
                             pref.update(mode='specific', model=value)
-                            settings[model_key] = json.dumps(pref, ensure_ascii=False)
+                            settings['breezepal-model'] = json.dumps(pref, ensure_ascii=False)
                             new_files[str(settings_path)] = json.dumps(settings, ensure_ascii=False)
                         else:
                             content=self.skill_content(content,value) if kind=='skill' else self.workflow_content(content,ref['id'].rsplit(':',1)[1],value)
@@ -283,7 +282,7 @@ class ModelMaintenance:
                     if ref['path'] and ref['kind']=='workflow' and hashlib.sha256(Path(ref['path']).read_bytes()).hexdigest()!=ref['revision']:raise FileExistsError('工作流文件已变化')
                     if ref['kind'] == 'skill':
                         path = Path(ref['path'])
-                        files = (path, path.parent / SETTINGS_FILE, path.parent / LEGACY_SETTINGS_FILE)
+                        files = (path, path.parent / SETTINGS_FILE)
                         if any(str(file) in new_files for file in files):
                             if self.portal.skill_center.package(path, False, observe=False)['revision'] != ref['revision']:
                                 raise FileExistsError('技能包已变化')

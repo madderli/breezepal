@@ -53,7 +53,7 @@ test("sidebar groups workbench and tools with exact attachment icon sizes", asyn
     sidebar.locator('.ps-tool-item [data-sidebar-icon="skills"]'),
   ).toHaveAttribute("width", "18");
   await expect(sidebar.getByRole("img", { name: "BreezePal" }))
-    .toHaveAttribute("src", "/breezepal-brand-dark.png");
+    .toHaveAttribute("src", "/breezepal-home-logo.png");
   await expect(sidebar.locator(".ps-account-bar")).toContainText(
     session.user!.name,
   );
@@ -122,7 +122,7 @@ test("mobile drawer matches the attachment, closes with Escape, and restores foc
     true,
   );
   await page.screenshot({ path: info.outputPath("sidebar-mobile.png") });
-  await expect(sidebar.locator(".ps-role-pill")).toHaveText("测试工程师");
+  await expect(sidebar.locator(".ps-account-copy small")).toHaveText("测试工程师");
   await page.keyboard.press("Escape");
   await expect(sidebar).toBeHidden();
   await expect(menu).toBeFocused();

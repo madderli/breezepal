@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import sqlite3
 from uuid import uuid4
 from breezepal.documents.models import DocumentOrigin, DocumentRef, OutputPolicy, KnowledgeTarget
@@ -194,7 +195,7 @@ class DocumentStore:
             self._document(db,owner,identity)
             return [dict(row) for row in db.execute('SELECT number,hash,path,actor,method,created,confirmed_by FROM revision WHERE id=? ORDER BY number',(identity,))]
 
-    def list(self, owner, task=None, output=None):
+    def list(self, owner, task=None, output=None, *, reports=False):
         with self.db() as db:
             rows=db.execute('SELECT * FROM document WHERE owner=? ORDER BY rowid',(owner,)).fetchall();items=[]
             for row in rows:
@@ -202,6 +203,9 @@ class DocumentStore:
                 if task is not None and origin['task']!=task:continue
                 policy=json.loads(row['policy'])
                 if output is not None and policy['id']!=output:continue
+                if reports and not any(re.search(r'(^|[_-])reports?(?=[_.-]|$)', value, re.IGNORECASE)
+                                       for value in (policy['id'], policy['filename'])):
+                    continue
                 rev=db.execute('SELECT * FROM revision WHERE id=? AND number=?',(row['id'],row['latest'])).fetchone()
                 path=self._working_path(row,rev)
                 stale=bool(db.execute('SELECT 1 FROM dependency d JOIN document u ON u.id=d.upstream WHERE d.id=? AND d.revision=? AND u.latest<>d.upstream_revision',(row['id'],row['latest'])).fetchone())

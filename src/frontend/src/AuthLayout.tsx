@@ -9,7 +9,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <main className="oa-auth">
       <aside className="oa-brand-panel" aria-label="BreezePal 品牌问候">
         <header className="oa-brand-head">
-          <ProductBrandArtwork variant="light" />
+          <ProductBrandArtwork />
         </header>
         <div className="oa-brand-spacer" />
         <div className="oa-brand-copy">

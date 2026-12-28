@@ -1,20 +1,22 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { request } from "./api";
+import { TaskExecutionSteps } from "./TaskExecutionSteps";
 import type { Task } from "./model";
 
 export const runLabels: Record<string, string> = {
-  prepared: "待启动检查",
-  queued: "排队中",
+  prepared: "待执行",
+  queued: "执行中",
   running: "执行中",
-  waiting_review: "等待结果确认",
-  waiting_authorization: "等待执行授权",
-  waiting_input: "等待执行结果",
+  waiting_review: "待确认 · 步骤结果",
+  waiting_authorization: "待确认 · 执行授权",
+  waiting_input: "待确认 · 补充执行结果",
   paused: "已暂停",
   completed: "已完成",
   failed: "失败",
   rejected: "已拒绝",
-  stopped: "已停止",
-  uncertain: "状态待核实",
+  stopped: "本次运行已中止",
+  uncertain: "待确认 · 请核实运行结果",
 };
 type Run = {
   id: string;
@@ -24,11 +26,13 @@ type Run = {
   error: string;
   control?: string;
 };
-type Detail = Run & {
+export type RunEvent = { id: number; status: string; message: string; at: string; step?: string };
+export type RunDetail = Run & {
   index: number;
   steps: {
     id: string;
     skill: string;
+    name?: string;
     review_mode: string;
     analysis_strategy?: string;
   }[];
@@ -37,9 +41,10 @@ type Detail = Run & {
   outputDirectory: string;
   models: Record<string, string>;
   decisions: unknown[];
-  events: unknown[];
+  events: RunEvent[];
   snapshot: { task: Task };
   warnings?: string[];
+  outputRoutes?: Record<string, Record<string, { deliverable: boolean; filename: string; root?: string }>>;
   artifacts: Record<
     string,
     Record<string, { id: string; revision: number; sha256: string }>
@@ -51,14 +56,20 @@ export function RunPanel({
   task,
   requestedRun,
   changed,
+  taskPage = false,
+  canExecute = true,
+  noticeTarget,
 }: {
   task: Task;
   requestedRun?: string;
   changed: () => Promise<void>;
+  taskPage?: boolean;
+  canExecute?: boolean;
+  noticeTarget?: HTMLDivElement | null;
 }) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [selected, setSelected] = useState(requestedRun || "");
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const commandKey = useRef<{ signature: string; key: string } | null>(null);
@@ -78,7 +89,7 @@ export function RunPanel({
         );
         const id = list.some((r) => r.id === selected) ? selected : list[0]?.id;
         const next = id
-          ? await request<Detail>(`/runs/${encodeURIComponent(id)}`)
+          ? await request<RunDetail>(`/runs/${encodeURIComponent(id)}`)
           : null;
         if (active) {
           setRuns(list);
@@ -98,6 +109,7 @@ export function RunPanel({
     };
   }, [task.id, selected]);
   async function send(path: string, body: object) {
+    if (!canExecute || task.closedAt) return;
     const signature = JSON.stringify([path, body]);
     if (commandKey.current?.signature !== signature)
       commandKey.current = { signature, key: crypto.randomUUID() };
@@ -112,7 +124,7 @@ export function RunPanel({
       commandKey.current = null;
       if (result.id) setSelected(result.id);
       if (detail && !result.id)
-        setDetail(await request<Detail>(`/runs/${detail.id}`));
+        setDetail(await request<RunDetail>(`/runs/${detail.id}`));
       await changed();
     } catch (e) {
       setError((e as Error).message);
@@ -121,12 +133,56 @@ export function RunPanel({
     }
   }
   const live = runs.some((r) => !terminal.includes(r.status));
+  const latest = detail && detail.id === runs[0]?.id ? detail : null;
+  const reviewStatus = latest && ["waiting_review", "waiting_authorization", "waiting_input"].includes(latest.status);
+  const action = canExecute && !task.closedAt && reviewStatus;
+  const event = latest?.events.slice().reverse().find((item) => item.status === latest.status);
+  const outcome = latest && ["completed", "failed"].includes(latest.status) ? latest.status : "";
+  const canReview = detail && canExecute && !task.closedAt &&
+    ["waiting_review", "waiting_authorization", "waiting_input"].includes(detail.status);
   return (
     <section className="panel run-panel">
-      <h2>后台运行</h2>
-      <p>关闭页面或退出登录不会停止后台任务。暂停在安全执行点生效。</p>
-      <div className="run-actions">
-        <button
+      {taskPage && noticeTarget && latest && (reviewStatus || outcome) && createPortal(
+        <section className={`task-run-event ${outcome || "review"}`} aria-label="执行提示">
+          <header><strong>{outcome === "failed" ? "⚠ 执行失败" : runLabels[latest.status]}</strong>
+            {event?.at && <time dateTime={event.at}>{new Date(event.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>}
+          </header>
+          {latest.steps[latest.index] && <small>步骤 {latest.index + 1} · {latest.steps[latest.index].name || task.steps[latest.index]?.name || latest.steps[latest.index].skill}</small>}
+          {(latest.error || event?.message) && <p>{latest.error || event?.message}</p>}
+          {action && error && <p role="alert" className="notice error">{error}</p>}
+          {action && (latest.status === "waiting_input" ? (
+            <div className="task-notice-actions">
+              <label>执行轮次 <input aria-label="已完成的执行轮次" value={round} onChange={(e) => setRound(e.target.value)} type="number" min="1" /></label>
+              <button type="button" disabled={busy || !round} onClick={() => void send(
+                `/runs/${latest.id}/commands`, { action: "supply_execution", round: Number(round) },
+              )}>关联执行结果</button>
+            </div>
+          ) : (
+            <>
+              {latest.reviewSubject != null && <details>
+                <summary>查看确认内容</summary>
+                <pre className="run-subject">{JSON.stringify(latest.reviewSubject, null, 2)}</pre>
+              </details>}
+              <div className="task-notice-actions">
+                <button type="button" className="ad-primary" disabled={busy} onClick={() => void send(
+                  `/runs/${latest.id}/commands`, { action: "approved", subjectHash: latest.subjectHash },
+                )}>{latest.status === "waiting_authorization" ? "授权并继续" : "确认通过并继续"}</button>
+                <button type="button" disabled={busy} onClick={() => void send(
+                  `/runs/${latest.id}/commands`, { action: "rejected", subjectHash: latest.subjectHash },
+                )}>拒绝本次运行</button>
+              </div>
+            </>
+          ))}
+        </section>, noticeTarget,
+      )}
+      {!taskPage && <>
+        <h2>后台运行</h2>
+        <p>关闭页面或退出登录不会停止后台任务。暂停在安全执行点生效。</p>
+      </>}
+      {task.blockedBy?.length ? <p>请先完成前置任务 {task.blockedBy.join("、")}。</p> : null}
+      {((canExecute && !task.closedAt && (!taskPage || (!live && task.status !== "completed"))) ||
+        !taskPage || runs.length > 1) && <div className="run-actions">
+        {canExecute && !task.closedAt && (!taskPage || (!live && task.status !== "completed")) && <button
           className="primary"
           disabled={
             busy ||
@@ -134,7 +190,8 @@ export function RunPanel({
             !!task.closedAt ||
             task.status === "paused" ||
             task.status === "completed" ||
-            !!task.configurationIssue
+            !!task.configurationIssue ||
+            !!task.blockedBy?.length
           }
           onClick={() =>
             void send(`/tasks/${task.id}/runs`, {
@@ -143,8 +200,8 @@ export function RunPanel({
           }
         >
           准备新运行
-        </button>
-        <label>
+        </button>}
+        {(!taskPage || runs.length > 1) && <label>
           运行历史
           <select
             value={detail?.id || ""}
@@ -163,13 +220,14 @@ export function RunPanel({
               </option>
             ))}
           </select>
-        </label>
-      </div>
-      {error && (
+        </label>}
+      </div>}
+      {error && !(taskPage && noticeTarget && action) && (
         <p role="alert" className="notice error">
           {error}
         </p>
       )}
+      {taskPage && !detail && <TaskExecutionSteps task={task} detail={null} runLabels={runLabels} />}
       {detail && (
         <>
           <p>
@@ -177,14 +235,14 @@ export function RunPanel({
             <strong>{runLabels[detail.status]}</strong>
             {detail.control &&
               " · " + (detail.control === "pause" ? "暂停中" : "停止中")}{" "}
-            · 已处理 {detail.index}／{detail.steps.length} 步 · 运行编号{" "}
-            {detail.id}
+            · 已处理 {detail.index}／{detail.steps.length} 步
+            {!taskPage && <> · 运行编号 {detail.id}</>}
           </p>
-          {detail.error && <p role="alert">{detail.error}</p>}
-          <ol>
+          {detail.error && (!taskPage || !latest) && <p role="alert">{detail.error}</p>}
+          {!taskPage && <ol>
             {detail.steps.map((step, i) => (
               <li key={step.id}>
-                {step.id} · {step.skill} ·{" "}
+                {step.name || step.skill} ·{" "}
                 {i < detail.index
                   ? "已确认"
                   : i === detail.index
@@ -192,18 +250,25 @@ export function RunPanel({
                     : "尚未执行"}
               </li>
             ))}
-          </ol>
-          {detail.status === "prepared" && (
+          </ol>}
+          {canExecute && !task.closedAt && detail.status === "prepared" && (
             <div className="review-callout">
               <h3>启动前检查</h3>
-              <p>输出目录：{detail.outputDirectory}</p>
-              <p>模型：{JSON.stringify(detail.models)}</p>
-              <p>请核对步骤、输入和下方运行快照；本次配置已冻结。</p>
-              {detail.warnings?.map((text) => (
-                <p key={text}>{text}</p>
-              ))}
+              {taskPage ? (
+                <p>任务启动前由系统检查资料、模型和产出目录。请核对下方步骤后开始。</p>
+              ) : (
+                <>
+                  <p>输出目录：{detail.outputDirectory}</p>
+                  <p>模型：{JSON.stringify(detail.models)}</p>
+                  <p>请核对步骤、输入和下方运行快照；本次配置已冻结。</p>
+                </>
+              )}
+              {!!detail.warnings?.length && <details>
+                <summary>查看资料提示</summary>
+                {detail.warnings.map((text) => <p key={text}>{text}</p>)}
+              </details>}
               <button
-                disabled={busy}
+                disabled={busy || !!task.blockedBy?.length}
                 onClick={() =>
                   void send(`/runs/${detail.id}/commands`, { action: "start" })
                 }
@@ -212,7 +277,13 @@ export function RunPanel({
               </button>
             </div>
           )}
-          <div className="run-actions">
+          {taskPage && <>
+            {!!detail.steps.length && <progress className="task-run-progress" aria-label="执行进度"
+              max={detail.steps.length} value={detail.status === "completed" ? detail.steps.length : detail.index} />}
+            {detail.outputDirectory && detail.outputDirectory !== task.outputDirectory && <p className="task-run-directory">产物目录 <span>{detail.outputDirectory}</span></p>}
+            <TaskExecutionSteps task={task} detail={detail} runLabels={runLabels} />
+          </>}
+          {canExecute && !task.closedAt && <div className="run-actions">
             {["queued", "running"].includes(detail.status) && (
               <button
                 disabled={busy || !!detail.control}
@@ -233,28 +304,15 @@ export function RunPanel({
                 恢复运行
               </button>
             )}
-            {!terminal.includes(detail.status) && (
-              <button
-                disabled={busy || !!detail.control}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "停止此运行？已发生的操作与产物会保留，外部操作不会撤销。",
-                    )
-                  )
-                    void send(`/runs/${detail.id}/commands`, {
-                      action: "stop",
-                    });
-                }}
-              >
-                停止运行
-              </button>
+            {detail.status === "uncertain" && (
+              <button disabled={busy} onClick={() => {
+                if (window.confirm("请核实外部操作是否已完成。结束本次运行后可重新执行，已发生的操作不会撤销。"))
+                  void send("/runs/" + detail.id + "/commands", { action: "stop" });
+              }}>已核实，结束本次运行</button>
             )}
-          </div>
-          {["waiting_review", "waiting_authorization"].includes(
-            detail.status,
-          ) && (
-            <div className="review-callout">
+          </div>}
+          {!taskPage && canReview && ["waiting_review", "waiting_authorization"].includes(detail.status) && (
+            <div className="review-callout" id={taskPage ? "task-run-action" : undefined} tabIndex={-1}>
               <h3>{runLabels[detail.status]}</h3>
               {detail.reviewSubject != null && (
                 <pre className="run-subject">
@@ -263,7 +321,7 @@ export function RunPanel({
               )}
               {detail.status === "waiting_authorization" && (
                 <p>
-                  授权执行当前步骤：{detail.steps[detail.index]?.skill}
+                  授权执行当前步骤：{detail.steps[detail.index]?.name ?? detail.steps[detail.index]?.skill}
                   。请先核对下方运行快照。
                 </p>
               )}
@@ -283,8 +341,8 @@ export function RunPanel({
               ))}
             </div>
           )}
-          {detail.status === "waiting_input" && (
-            <label>
+          {!taskPage && canReview && detail.status === "waiting_input" && (
+            <label id={taskPage ? "task-run-action" : undefined} tabIndex={-1}>
               已完成的执行轮次
               <input
                 value={round}
@@ -305,20 +363,41 @@ export function RunPanel({
               </button>
             </label>
           )}
-          <div className="run-actions">
-            {Object.entries(detail.artifacts).flatMap(([step, outputs]) =>
-              Object.entries(outputs).map(([name, ref]) => (
-                <a
-                  key={ref.id}
-                  href={`/api/v1/documents/${ref.id}/content?revision=${ref.revision}&sha256=${ref.sha256}`}
-                >
-                  下载 {step}／{name}
-                </a>
-              )),
-            )}
-          </div>
-          <details>
-            <summary>运行快照、产物引用与确认记录</summary>
+          {!taskPage && (() => {
+            const outputs = Object.entries(detail.artifacts).flatMap(([step, items]) =>
+              Object.entries(items).map(([name, ref]) => ({ step, name, ref, route: detail.outputRoutes?.[step]?.[name] })),
+            );
+            const renderLinks = (items: typeof outputs) => items.map(({ step, name, ref, route }) => (
+              <a key={ref.id} href={`/api/v1/documents/${ref.id}/content?revision=${ref.revision}&sha256=${ref.sha256}`}>
+                下载 {step}／{route?.filename ?? name}
+              </a>
+            ));
+            const delivered = outputs.filter((item) => item.route?.deliverable);
+            const process = outputs.filter((item) => !item.route?.deliverable);
+            return (
+              <>
+                {delivered.length > 0 && <section>
+                  <h4>交付物</h4>
+                  <div className="run-actions">{renderLinks(delivered)}</div>
+                </section>}
+                {process.length > 0 && <section>
+                  <h4>{detail.outputRoutes && Object.keys(detail.outputRoutes).length ? "过程产出" : "运行产出"}</h4>
+                  <div className="run-actions">{renderLinks(process)}</div>
+                </section>}
+              </>
+            );
+          })()}
+          {taskPage ? <details className="task-execution-log">
+            <summary>执行记录 <small>{detail.events.length}</small></summary>
+            {detail.events.length ? <ol>{[...detail.events].reverse().map((item) => (
+              <li key={item.id}>
+                <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+                <p>{item.message || runLabels[item.status] || item.status}</p>
+              </li>
+            ))}</ol> : <p>暂无执行记录。</p>}
+          </details> : <details>
+            <summary>运行记录</summary>
+            <p>运行编号 {detail.id}</p>
             <p>输出目录：{detail.outputDirectory}</p>
             <pre className="run-subject">
               {JSON.stringify(
@@ -333,7 +412,7 @@ export function RunPanel({
                 2,
               )}
             </pre>
-          </details>
+          </details>}
         </>
       )}
     </section>

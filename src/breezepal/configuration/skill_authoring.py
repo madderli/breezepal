@@ -11,17 +11,6 @@ ASSETS = Path(__file__).resolve().parents[1] / 'builtin/authoring'
 IDENTIFIER = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 FORMAT = 'instructions-v1'
 SETTINGS_FILE = '.breezepal.json'
-LEGACY_SETTINGS_FILE = '.beivymate.json'
-
-
-def skill_settings_path(directory: Path) -> Path:
-    current = directory / SETTINGS_FILE
-    legacy = directory / LEGACY_SETTINGS_FILE
-    if current.exists() or current.is_symlink():
-        if legacy.exists() or legacy.is_symlink():
-            raise ValueError('技能包含有两份应用配置，请保留其中一份。')
-        return current
-    return legacy if legacy.exists() or legacy.is_symlink() else current
 
 
 def authoring_metadata(metadata):
@@ -33,15 +22,11 @@ def authoring_metadata(metadata):
             return None
     if not isinstance(value, dict):
         return None
-    prefix = 'breezepal-' if 'breezepal-format' in value else 'beivymate-'
-    if value.get(prefix + 'format') != FORMAT:
+    if value.get('breezepal-format') != FORMAT:
         return None
     if any(not isinstance(k, str) or not isinstance(v, str) for k, v in value.items()):
         raise ValueError('技能应用元数据必须使用文本字段')
-    if prefix == 'breezepal-':
-        return value
-    return {'breezepal-' + k.removeprefix(prefix): v for k, v in value.items()
-            if k.startswith(prefix)}
+    return value
 
 
 def skill_settings(value):

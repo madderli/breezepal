@@ -6,8 +6,7 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: {
       "/api": {
-        target: process.env.BREEZEPAL_API_TARGET ||
-          process.env.BEIVYMATE_API_TARGET || "http://127.0.0.1:8000",
+        target: process.env.BREEZEPAL_API_TARGET || "http://127.0.0.1:8000",
       },
     },
   },

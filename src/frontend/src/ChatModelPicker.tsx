@@ -7,12 +7,14 @@ export default function ChatModelPicker({
   ready,
   onError,
   configure,
+  compact = false,
 }: {
   context: string;
   busy: boolean;
   ready: (value: boolean) => void;
   onError: (error: string) => void;
   configure: () => void;
+  compact?: boolean;
 }) {
   const [doc, setDoc] = useState<Catalog>();
   const [selected, setSelected] = useState("");
@@ -64,9 +66,10 @@ export default function ChatModelPicker({
   const defaultName = doc?.models.find((m) => m.id === defaultId)?.name;
   return (
     <div className="chat-model-choice">
-      <label htmlFor={pickerId}>模型</label>
+      {!compact && <label htmlFor={pickerId}>模型</label>}
       <select
         id={pickerId}
+        aria-label={compact ? "模型" : undefined}
         value={selected}
         disabled={busy || saving || !doc}
         onChange={async (e) => {
@@ -96,7 +99,7 @@ export default function ChatModelPicker({
         }}
       >
         <option value="">
-          默认{defaultName ? `：${defaultName}` : "（未配置）"}
+          {compact ? defaultName || "选择模型" : `默认${defaultName ? `：${defaultName}` : "（未配置）"}`}
         </option>
         {doc?.services.map((s) => (
           <optgroup key={s.id} label={s.name}>
@@ -119,7 +122,7 @@ export default function ChatModelPicker({
           </optgroup>
         ))}
       </select>
-      {(!defaultName || !doc?.models.length) && (
+      {!compact && (!defaultName || !doc?.models.length) && (
         <button type="button" onClick={configure}>
           配置模型
         </button>

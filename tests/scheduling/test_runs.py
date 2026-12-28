@@ -28,7 +28,8 @@ def app(tmp_path, monkeypatch):
         return value
     monkeypatch.setattr('breezepal.application.run_inputs.create_gateway', gateway)
     monkeypatch.setattr('breezepal.application.app.create_gateway', gateway)
-    app = create_app(tmp_path, 'setup', worker_enabled=False, builtin_skill_root=Path(__file__).resolve().parents[2] / 'tests/fixtures/legacy-resources/skills')
+    workflow_root = Path(__file__).resolve().parents[2] / 'resources/configuration/workflow'
+    app = create_app(tmp_path, 'setup', workflow_root=workflow_root, worker_enabled=False, builtin_skill_root=Path(__file__).resolve().parents[2] / 'tests/fixtures/legacy-resources/skills')
     app.state.provider = provider
     return app
 
@@ -42,7 +43,7 @@ def client(app):
         yield c
 
 def task(c, key='task'):
-    response = c.post('/api/v1/tasks', data={'title':'支付需求', 'workspace':c.get('/api/v1/workbench').json()['workspaces'][0]['id'], 'workflow':'m6_test_analysis',
+    response = c.post('/api/v1/tasks', data={'title': f'支付需求 {key}', 'workspace':c.get('/api/v1/workbench').json()['workspaces'][0]['id'], 'workflow':'m6_test_analysis',
         'description':'支付成功更新订单', 'version':'1'}, headers={'idempotency-key':key})
     assert response.status_code == 201, response.text
     return next(t for t in c.get('/api/v1/workbench').json()['tasks'] if t['id'] == response.json()['id'])
@@ -313,3 +314,36 @@ def test_completed_task_cannot_prepare_another_run(client, app):
     assert '已完成任务不能重新执行' in response.json()['message']
     # A repeat of the original idempotent request still returns its original run.
     assert prepare(client, t) == run
+
+
+def test_task_status_projection_and_manual_close(client, app):
+    t = task(client)
+    run = prepare(client, t)
+    def current():
+        return client.get('/api/v1/workbench').json()['tasks'][0]
+    assert current()['status'] == 'pending'
+    assert command(client, run, 'start').status_code == 202
+    assert current()['status'] == 'running'
+    app.state.runs.tick()
+    assert current()['status'] == 'review' and current()['awaitingStepReview']
+    assert command(client, run, 'pause').status_code == 409
+    response = client.post(f"/api/v1/tasks/{t['id']}/actions",
+                           json={'action': 'close', 'expectedRevision': current()['revision'], 'runId': run},
+                           headers={'idempotency-key': 'manual-close'})
+    assert response.is_success, response.text
+    assert current()['status'] == 'closed' and not current()['allowedActions']
+    assert command(client, run, 'resume').status_code == 409
+
+
+@pytest.mark.parametrize('kind,interval', [('scheduled', ''), ('recurring', 'weekly')])
+def test_plan_registration(client, kind, interval):
+    workspace = client.get('/api/v1/workbench').json()['workspaces'][0]['id']
+    fields = dict(title='计划验证', description='检查计划', workspace=workspace, workflow='m6_test_analysis',
+                  planType=kind, planInterval=interval)
+    assert client.post('/api/v1/tasks', data=fields, headers={'idempotency-key': 'invalid'}).status_code == 422
+    fields['planAt'] = '2030-01-01T10:00'
+    result = client.post('/api/v1/tasks', data=fields, headers={'idempotency-key': 'plan'})
+    assert result.status_code == 201, result.text
+    saved = client.get('/api/v1/workbench').json()['tasks'][0]
+    assert saved['planType'] == kind and saved['planInterval'] == interval
+    assert saved['planAt'] == fields['planAt'] and not saved['expectedDeliveryAt']

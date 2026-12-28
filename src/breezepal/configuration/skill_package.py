@@ -68,8 +68,12 @@ def load_skill(path: Path):
     return SkillDefinition(**metadata, output_policies=policies, instructions=instructions)
 
 
+def instruction_output_policy():
+    return OutputPolicy(id='skill_result', filename='skill-result.md')
+
+
 class SkillCatalog:
-    def __init__(self, builtin: Path, custom: Path | None = None, *, publication_policy=None):
+    def __init__(self, builtin: Path, custom: Path | None = None, *, publication_policy=None, requested=()):
         self.entries = {}
         self.states = {}
         self.publication_policy = publication_policy
@@ -80,9 +84,21 @@ class SkillCatalog:
                 if not path.resolve().is_relative_to(root.resolve()):
                     raise ValueError('Skill 引用超出配置目录')
                 metadata, _ = read_markdown(path)
-                if not metadata.get('executor'):
-                    continue  # General instruction packages are visible; they need a registered executor to run.
-                definition = load_skill(path)
+                if metadata.get('executor'):
+                    definition = load_skill(path)
+                else:
+                    if not publication_policy or path.parent.name not in requested:
+                        continue
+                    skill = publication_policy(path.parent.name)
+                    if not skill.get('authoringFormat'):
+                        continue
+                    definition = SkillDefinition(
+                        id=skill['id'], name=skill['name'], description=skill['description'],
+                        role=skill['role'], version=skill['version'], executor='instructions',
+                        inputs=['requirement'], outputs=['skill_result'],
+                        output_policies=[instruction_output_policy()],
+                        instructions=skill['body'],
+                    )
                 self.states[definition.id] = metadata.get('state', 'published')
                 if definition.id in self.entries:
                     raise ValueError(f'Skill 标识重复：{definition.id}；客户副本必须有独立标识')

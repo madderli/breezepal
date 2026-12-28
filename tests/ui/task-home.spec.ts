@@ -139,7 +139,7 @@ test("closed tasks do not count as leftovers and the reminder updates from serve
     "0",
   ]);
   await expect(page.locator(".task-statistics")).toHaveCount(0);
-  await page.getByRole("button", { name: "分析统计", exact: true }).click();
+  await page.goto("/#analytics");
   await expect(
     page.locator(".task-statistics .ad-metrics > div").nth(1),
   ).toContainText("2");
@@ -158,7 +158,7 @@ test("empty task board stays positive and statistics filters do not change the r
   await openTasks(page, board);
   await expect(page.locator(".task-reminder")).toContainText("晚上好！");
   await expect(page.locator(".task-empty-list")).toBeVisible();
-  await page.getByRole("button", { name: "分析统计", exact: true }).click();
+  await page.goto("/#analytics");
   await page.getByLabel("统计工作区", { exact: true }).selectOption("HIS");
   await expect(
     page.locator(".task-statistics .ad-metrics > div").first(),
@@ -175,14 +175,14 @@ test("mobile cards, long workspace names and extra statuses remain readable", as
   await page.setViewportSize({ width: 390, height: 844 });
   const board = boardFixture();
   board.workspaces[0].name = "医院信息系统与跨产品协同验证工作空间";
-  board.tasks[1].status = "blocked";
+  board.tasks[1].status = "review";
   await openTasks(page, board);
   await expect(page.locator(".task-reminder")).toContainText(
     "还有 2 项任务需要你的协助",
   );
   await expect(
-    page.locator(".task-status-head").filter({ hasText: "被阻碍" }),
-  ).toContainText("1");
+    page.locator(".task-status-head").filter({ hasText: "待确认" }),
+  ).toContainText("2");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -218,7 +218,6 @@ test("primary pages share a compact content origin without duplicate headers or 
     ["工作区", "我的工作区"],
     ["技能中心", "我的技能库"],
     ["工作流", "我的工作流"],
-    ["分析统计", "分析统计"],
   ]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await expect(
@@ -298,7 +297,7 @@ for (const time of ["03:00", "09:00", "12:00", "15:00", "21:00"]) {
       greetings.add(message);
       if (day === 16) {
         await page
-          .getByRole("button", { name: "分析统计", exact: true })
+          .getByRole("button", { name: "工作流", exact: true })
           .click();
         await page
           .getByRole("button", { name: "任务中心", exact: true })

@@ -15,7 +15,7 @@ M02 已接通本地账户 API：初始化、登录/退出、修改名称/密码�
 .venv/bin/python -m breezepal.application.web
 ```
 
-首次启动在终端显示一次初始化码，在页面中创建账户并保存恢复码。新安装默认数据目录为 `~/.breezepal`，已有安装沿用 `~/.beivymate`，可以通过 `--data-dir` 指定。Windows 使用 `.venv\Scripts\python.exe`。数据目录不要放入 Git 仓库。
+首次启动在终端显示一次初始化码，在页面中创建账户并保存恢复码。新安装默认数据目录为 `~/.breezepal`，可以通过 `--data-dir` 指定。Windows 使用 `.venv\Scripts\python.exe`。数据目录不要放入 Git 仓库。
 
 另开终端启动前端：
 

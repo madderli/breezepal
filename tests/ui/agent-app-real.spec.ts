@@ -56,7 +56,7 @@ test("real Agent app: account, workspace, attachments, copy, configuration and r
   ).toBeVisible();
   await page.getByRole("button", { name: "任务中心", exact: true }).click();
   await expect(page.locator(".task-reminder-count")).toHaveText("2");
-  await page.getByRole("button", { name: "分析统计", exact: true }).click();
+  await page.goto("/#analytics");
   await expect(page.locator(".ad-metrics")).toContainText("2");
   await page.getByRole("button", { name: "新增工作区", exact: true }).click();
   await form.getByLabel("工作区标识（简称）", { exact: true }).fill("CIS");

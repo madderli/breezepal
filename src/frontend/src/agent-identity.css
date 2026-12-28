@@ -11,3 +11,21 @@
   font-weight: 400;
   line-height: 1.1;
 }
+
+.agent-daypart-avatar {
+  --agent-avatar-size: 32px;
+  display: block;
+  flex: none;
+  width: var(--agent-avatar-size);
+  height: var(--agent-avatar-size);
+  background-image: url("/breezepal-agent-dayparts-transparent.png");
+  background-repeat: no-repeat;
+  /* Five square cells in the transparent 2172 × 724 sprite. */
+  background-size: 500% 166.667%;
+  background-position: var(--agent-avatar-x) 45%;
+}
+.agent-daypart-avatar[data-daypart="morning"] { --agent-avatar-x: 0%; }
+.agent-daypart-avatar[data-daypart="noon"] { --agent-avatar-x: 25%; }
+.agent-daypart-avatar[data-daypart="afternoon"] { --agent-avatar-x: 50%; }
+.agent-daypart-avatar[data-daypart="evening"] { --agent-avatar-x: 75%; }
+.agent-daypart-avatar[data-daypart="night"] { --agent-avatar-x: 100%; }

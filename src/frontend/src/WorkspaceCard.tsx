@@ -15,6 +15,8 @@ export type WorkspaceCardData = {
   id: string;
   name: string;
   description: string;
+  productNames?: string[];
+  projectNames?: string[];
   directories: string[];
   enabled: boolean;
   pending: { related: boolean }[];
@@ -77,6 +79,14 @@ export function WorkspaceCard({
         {w.description || "暂未添加工作空间描述"}
       </p>
       <div className="wcd-details">
+        {([["关联产品", w.productNames], ["关联项目", w.projectNames]] as const).map(([label, values]) =>
+          !!values?.length && (
+            <div key={label} className="wcd-detail-row">
+              <span className="wcd-detail-label">{label}</span>
+              <div className="wcd-scope-value" title={values.join(" / ")}>{values.join(" / ")}</div>
+            </div>
+          ),
+        )}
         <div className="wcd-detail-row wcd-knowledge">
           <span className="wcd-detail-label">知识来源</span>
           <div>

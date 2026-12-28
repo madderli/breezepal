@@ -43,7 +43,10 @@ def encode(draft):
     lines = ['---']
     # Existing Markdown scalar parser handles quoted strings without YAML execution.
     for key, value in data.items():
-        if isinstance(value, list):
+        if key == 'outputSettings':
+            if value:
+                lines.append(f'{key}: {json.dumps(value, ensure_ascii=False)}')
+        elif isinstance(value, list):
             lines.append(f'{key}:')
             lines.extend(f'  - "{item}"' for item in value)
         else:
@@ -78,7 +81,14 @@ class PortalService:
                 CREATE TABLE IF NOT EXISTS resource_reference (
                     task TEXT NOT NULL, kind TEXT NOT NULL, resource TEXT NOT NULL,
                     PRIMARY KEY(task,kind,resource));
-                CREATE TABLE IF NOT EXISTS sequence (number INTEGER PRIMARY KEY AUTOINCREMENT);
+                CREATE TABLE IF NOT EXISTS work_summary (
+                    owner TEXT NOT NULL, role TEXT NOT NULL, period TEXT NOT NULL, start TEXT NOT NULL,
+                    text TEXT NOT NULL, generated_at TEXT NOT NULL,
+                    PRIMARY KEY(owner, role, period, start));
+                CREATE TABLE IF NOT EXISTS task_sequence (workspace TEXT PRIMARY KEY, number INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS task_link (
+                    first TEXT NOT NULL, second TEXT NOT NULL, predecessor TEXT NOT NULL,
+                    PRIMARY KEY(first, second));
                 CREATE TABLE IF NOT EXISTS request (
                     owner TEXT NOT NULL, key TEXT NOT NULL, signature TEXT NOT NULL, result TEXT NOT NULL,
                     PRIMARY KEY(owner, key)
@@ -124,6 +134,8 @@ class PortalService:
             metadata, body = parse_markdown(raw.decode('utf-8'), path)
             model = WorkspaceDraft if row['kind'] == 'workspace' else TaskDraft
             metadata['description'] = body if model is TaskDraft else (body or metadata.get('subtitle', ''))
+            if model is TaskDraft and isinstance(metadata.get('outputSettings'), str):
+                metadata['outputSettings'] = json.loads(metadata['outputSettings'])
             if model is WorkspaceDraft:
                 for plural, legacy in [('products', 'product'), ('projects', 'project'), ('knowledgeDirectories', 'knowledge')]:
                     metadata.setdefault(plural, [metadata[legacy]] if metadata.get(legacy) else [])
@@ -140,8 +152,11 @@ class PortalService:
             raise IdentityError('配置文件已经存在，请检查已有文件或使用其他标识。', 409)
         # Journal files with the same transaction as entity/group/attachment records.
         # Pending writes replay on every access after a crash, before exposing data.
+        raw = encode(value)
+        if len(raw) > 512 * 1024:
+            raise IdentityError('配置文件过大，请缩短描述或产出目录路径。', 422)
         db.execute('INSERT INTO pending_file VALUES (?, ?, ?, ?)',
-                   (row['id'], row['kind'], expected, encode(value)))
+                   (row['id'], row['kind'], expected, raw))
 
     def _flush(self, db):
         for change in db.execute('SELECT * FROM pending_file').fetchall():
@@ -179,15 +194,18 @@ class PortalService:
         db.execute('INSERT INTO activity VALUES (?, ?, ?, ?, ?)',
                    (str(uuid.uuid4()), id, owner, datetime.now(timezone.utc).isoformat(), message))
 
-    def _record_references(self, db, task, workflow, replace=False):
+    def _record_references(self, db, task, draft, replace=False):
         if not replace and db.execute('SELECT 1 FROM resource_reference WHERE task=?', (task,)).fetchone():
             return
-        flow = next((f for f in self.workflows() if f['id'] == workflow), None)
-        if flow is None:
-            raise IdentityError('任务引用的工作流无法解析，不能解除资源保护：' + task, 409)
+        if draft.skill:
+            references = [('skill', draft.skill)]
+        else:
+            flow = next((f for f in self.workflows() if f['id'] == draft.workflow), None)
+            if flow is None:
+                raise IdentityError('任务引用的工作流无法解析：' + task, 409)
+            references = [('workflow', draft.workflow), *[('skill', step['skill']) for step in flow['steps']]]
         if replace:
             db.execute('DELETE FROM resource_reference WHERE task=?', (task,))
-        references = [('workflow', workflow), *[('skill', s['skill']) for s in flow['steps']]]
         db.executemany('INSERT OR IGNORE INTO resource_reference VALUES (?,?,?)', [(task,k,r) for k,r in references])
         db.execute('INSERT OR IGNORE INTO task_lifecycle(task) VALUES (?)', (task,))
 
@@ -195,7 +213,7 @@ class PortalService:
         for task in db.execute("SELECT * FROM entity WHERE kind='task' AND deleted=0").fetchall():
             if not db.execute('SELECT 1 FROM resource_reference WHERE task=?', (task['id'],)).fetchone():
                 draft, _ = self._read(task)
-                self._record_references(db, task['id'], draft.workflow)
+                self._record_references(db, task['id'], draft)
 
     def _resource_locks(self, db, kind, identity):
         return [r[0] for r in db.execute("""SELECT r.task FROM resource_reference r
@@ -301,9 +319,13 @@ class PortalService:
         with running.db() if running else nullcontext(None) as run_db:
             if run_db is not None:
                 from breezepal.scheduling.service import TERMINAL
-                rows = run_db.execute('SELECT status FROM runs WHERE owner=? AND task=?', (owner,identity)).fetchall()
-                if any(r['status'] not in TERMINAL for r in rows):
-                    raise IdentityError('请先结束当前运行，再关闭任务', 409)
+                rows = run_db.execute('SELECT * FROM runs WHERE owner=? AND task=?', (owner, identity)).fetchall()
+                for run in rows:
+                    if run['status'] in TERMINAL:
+                        continue
+                    if run['status'] in {'queued', 'running'} or body.get('runId') != run['id']:
+                        raise IdentityError('请先暂停执行中的任务，刷新后再关闭。', 409)
+                    running.transition(run_db, run, 'stopped', '人工关闭任务', actor=owner)
             with self.db() as db:
                 row = self._row(db, owner, identity, 'task')
                 draft, revision = self._read(row)
@@ -319,7 +341,13 @@ class PortalService:
                 if db.execute('SELECT 1 FROM task_lifecycle WHERE task=? AND closed_at IS NOT NULL',
                               (identity,)).fetchone():
                     raise IdentityError('任务已关闭。', 409)
-                self._record_references(db, identity, draft.workflow)
+                if row['main'] and db.execute(
+                    'SELECT 1 FROM entity e LEFT JOIN task_lifecycle l ON l.task=e.id '
+                    'WHERE e.group_id=? AND e.main=0 AND e.deleted=0 AND l.closed_at IS NULL LIMIT 1',
+                    (row['group_id'],)
+                ).fetchone():
+                    raise IdentityError('请先关闭所有子任务。', 409)
+                self._record_references(db, identity, draft)
                 db.execute('UPDATE task_lifecycle SET closed_at=COALESCE(closed_at,?) WHERE task=?',
                            (datetime.now(timezone.utc).isoformat(),identity))
                 db.execute('UPDATE entity SET version=version+1 WHERE id=?', (identity,))
@@ -328,13 +356,24 @@ class PortalService:
                 db.execute('INSERT INTO request VALUES (?,?,?,?)', (owner,command,signature,json.dumps(result)))
                 return result
 
-    def workflows(self):
+    def skill_name(self, identity):
+        try:
+            entry, _ = self.skill_center._entry(identity)
+            metadata, _ = parse_markdown(entry.read_text(encoding='utf-8'), entry)
+            return metadata.get('name') or SKILL_NAMES.get(identity, identity)
+        except (AttributeError, ValueError, OSError):
+            return SKILL_NAMES.get(identity, identity)
+
+    def workflows(self, role=None, *, task_choices=False):
         values = []
         seen = set()
-        paths = list(self.workflow_root.glob('*.md'))
+        managed = getattr(self, 'workflow_center', None)
+        managed_only = task_choices and managed is not None and not self.allow_legacy_task_workflows
+        paths = [] if managed_only else list(self.workflow_root.glob('*.md'))
         custom = getattr(self, 'custom_workflow_root', None)
         if custom is not None:
             paths.extend(custom.glob('*.md'))
+        names = {}
         for path in sorted(paths):
             try:
                 flow = load_workflow_definition(path)
@@ -343,10 +382,168 @@ class PortalService:
             if flow.id in seen:
                 raise IdentityError('工作流标识重复，请修正配置。', 422)
             seen.add(flow.id)
+            if role is not None:
+                metadata, _ = parse_markdown(path.read_text(encoding='utf-8'), path)
+                authoring = json.loads(metadata['authoring']) if 'authoring' in metadata else {}
+                roles = authoring.get('roles', ['tester'])
+                if role not in roles and 'common' not in roles:
+                    continue
+                if managed_only and not authoring:
+                    continue
+                if authoring and hasattr(self, 'skill_center'):
+                    try:
+                        revision = sha(path.read_bytes())
+                        if managed is not None and sha(managed.path(flow.id).read_bytes()) != revision:
+                            continue
+                        self.skill_center.registry.require_published('workflow', flow.id, revision)
+                    except (ValueError, OSError):
+                        continue
+            for step in flow.resolved_steps():
+                if step.skill not in names:
+                    names[step.skill] = self.skill_name(step.skill)
             values.append({'id': flow.id, 'name': flow.name, 'steps': [
-                {'id': s.id, 'name': SKILL_NAMES.get(s.skill, s.skill), 'skill': s.skill, 'review': s.review_mode == 'manual'}
+                {'id': s.id, 'name': names[s.skill], 'skill': s.skill, 'review': s.review_mode == 'manual'}
                 for s in flow.resolved_steps()]})
         return values
+
+
+    def _task_output_choices(self, skill_id, skill=None):
+        from breezepal.configuration.skill_package import instruction_output_policy, load_skill
+        try:
+            if skill and skill.get('authoringFormat'):
+                policies = [instruction_output_policy()]
+            else:
+                entry, _ = self.skill_center._entry(skill_id)
+                policies = load_skill(entry).output_policies
+        except (AttributeError, ValueError, OSError):
+            return []
+        return [{'id': policy.id, 'filename': policy.filename, 'deliverable': policy.asset}
+                for policy in policies]
+
+    def task_options(self, role):
+        skills = self.skill_center.scan()['items'] if hasattr(self, 'skill_center') else []
+        packages = {skill['id']: skill for skill in skills if skill['state'] == 'published'
+                    and (role in skill['roles'] or 'common' in skill['roles'])}
+        flows = self.workflows(role, task_choices=True)
+        outputs = {}
+        for flow in flows:
+            for step in flow['steps']:
+                skill_id = step['skill']
+                if skill_id in packages:
+                    step['name'] = packages[skill_id]['name']
+                if skill_id not in outputs:
+                    outputs[skill_id] = self._task_output_choices(skill_id, packages.get(skill_id))
+                step['outputs'] = outputs[skill_id]
+        return {'workflows': flows, 'skills': [
+            {'id': skill['id'], 'name': skill['name'], 'outputs': self._task_output_choices(skill['id'], skill)}
+            for skill in packages.values()
+        ]}
+
+    def _validate_execution(self, draft, role, *, task_choices=False):
+        if bool(draft.workflow) == bool(draft.skill):
+            raise IdentityError('请选择一个工作流或一个技能。', 422)
+        if draft.executionType and draft.executionType != ('skill' if draft.skill else 'workflow'):
+            raise IdentityError('执行类型与所选内容不一致。', 422)
+        if draft.skill:
+            try:
+                skill = self.skill_center.require_published(draft.skill)
+            except (AttributeError, ValueError, OSError, KeyError):
+                raise IdentityError('请选择已发布的技能。', 422) from None
+            if role not in skill['roles'] and 'common' not in skill['roles']:
+                raise IdentityError('当前角色不能使用此技能。', 403)
+            step_skills = {'skill': draft.skill}
+        else:
+            flow = next((f for f in self.workflows(role, task_choices=task_choices)
+                         if f['id'] == draft.workflow), None)
+            if flow is None:
+                raise IdentityError('请选择当前角色可用的已启用工作流。', 422)
+            step_skills = {step['id']: step['skill'] for step in flow['steps']}
+        steps = set(step_skills)
+        review = [value.rpartition(':') for value in draft.reviewSteps]
+        if draft.reviewMode == 'combination':
+            if len(review) != len(steps) or {step for step, _, mode in review
+                                            if mode in ('manual', 'auto', 'inherit')} != steps:
+                raise IdentityError('请为每个步骤设置确认方式。', 422)
+        elif review:
+            raise IdentityError('逐步确认方式仅适用于组合确认。', 422)
+
+        seen = set()
+        outputs = {}
+        for setting in draft.outputSettings:
+            skill_id = step_skills.get(setting.stepId)
+            if skill_id and skill_id not in outputs:
+                try:
+                    item = self.skill_center.require_published(skill_id)
+                except (AttributeError, ValueError, OSError):
+                    raise IdentityError('产出对应的技能已不可用，请检查技能和工作流。', 422) from None
+                outputs[skill_id] = {output['id'] for output in self._task_output_choices(skill_id, item)}
+            key = (setting.stepId, setting.outputId)
+            if key in seen or setting.outputId not in outputs.get(skill_id, ()):
+                raise IdentityError('产出设置与所选步骤不一致，请重新选择产出。', 422)
+            seen.add(key)
+            if setting.directory and (not setting.deliverable or not Path(setting.directory).expanduser().is_absolute()
+                                      or any(char in setting.directory for char in ('\n', '\r', '\x00'))):
+                raise IdentityError('交付位置须为绝对目录路径。', 422)
+
+    def _next_task_id(self, db, workspace):
+        number = db.execute("""INSERT INTO task_sequence VALUES (?, 0)
+            ON CONFLICT(workspace) DO UPDATE SET number=number+1 RETURNING number""",
+                            (workspace.id,)).fetchone()[0]
+        letters, digits = divmod(number, 1000)
+        first, second = divmod(letters, 26)
+        if first >= 26:
+            raise IdentityError('该工作空间的任务编号已用尽。', 409)
+        return f'{workspace.shortName or workspace.id}-{chr(65 + first)}{chr(65 + second)}{digits:03d}'
+
+    def _check_task_name(self, db, owner, draft):
+        length = sum(1 if ord(character) <= 0x024f else 2 for character in draft.title)
+        if length > 60:
+            raise IdentityError('任务名称最多 60 个西文字符，中文按两个字符计算。', 422)
+        rows = db.execute("""SELECT * FROM entity WHERE owner=? AND kind='task'
+            AND workspace=? AND deleted=0 AND id<>?""", (owner, draft.workspace, draft.id))
+        if any(self._read(row)[0].title.casefold() == draft.title.casefold() for row in rows):
+            raise IdentityError('该工作空间已有同名任务，请修改任务名称。', 409)
+
+    def _task_links(self, db, task):
+        return [
+            {'taskId': row['second'] if row['first'] == task else row['first'],
+             'direction': 'parallel' if not row['predecessor'] else
+                          'successor' if row['predecessor'] == task else 'predecessor'}
+            for row in db.execute('SELECT * FROM task_link WHERE first=? OR second=? ORDER BY first,second', (task, task))
+        ]
+
+    def _save_task_links(self, db, owner, task, links, started):
+        if (not isinstance(links, list) or len(links) > 20 or any(
+                not isinstance(link, dict) or set(link) != {'taskId', 'direction'}
+                or not isinstance(link['taskId'], str) or link['taskId'] == task
+                or link['direction'] not in ('predecessor', 'successor', 'parallel') for link in links)):
+            raise IdentityError('关联任务配置无效，最多可关联 20 项任务。', 422)
+        if len({link['taskId'] for link in links}) != len(links):
+            raise IdentityError('不能重复关联同一任务。', 422)
+        previous = {link['taskId']: link['direction'] for link in self._task_links(db, task)}
+        db.execute('DELETE FROM task_link WHERE first=? OR second=?', (task, task))
+        for link in links:
+            other, direction = link['taskId'], link['direction']
+            self._row(db, owner, other, 'task')
+            if direction == 'successor' and previous.get(other) != direction and other in started:
+                raise IdentityError(f'任务 {other} 已启动，不能新增前置依赖。', 409)
+            before, after = (other, task) if direction == 'predecessor' else (task, other)
+            if direction != 'parallel' and db.execute("""WITH RECURSIVE successors(id) AS (
+                SELECT ? UNION SELECT CASE WHEN first=predecessor THEN second ELSE first END
+                FROM task_link JOIN successors ON predecessor=successors.id
+            ) SELECT 1 FROM successors WHERE id=?""", (after, before)).fetchone():
+                raise IdentityError(f'任务 {task} 与 {other} 的依赖会形成循环。', 409)
+            db.execute('INSERT INTO task_link VALUES (?,?,?)',
+                       (*sorted((task, other)), '' if direction == 'parallel' else before))
+        current = {link['taskId']: link['direction'] for link in links}
+        changed = [other for other in previous.keys() | current.keys() if previous.get(other) != current.get(other)]
+        db.executemany('UPDATE entity SET version=version+1 WHERE owner=? AND id=?',
+                       [(owner, other) for other in changed])
+
+    def task_predecessors(self, task):
+        with self.db() as db:
+            return [link['taskId'] for link in self._task_links(db, task)
+                    if link['direction'] == 'predecessor']
 
     def _view(self, db, row, flows):
         draft, revision = self._read(row)
@@ -357,17 +554,18 @@ class PortalService:
                         knowledgeSources=self.workspace_knowledge(row['owner'], draft.knowledgeSourceIds))
         else:
             flow = next((f for f in flows if f['id'] == draft.workflow), None)
+            data['relationships'] = self._task_links(db, row['id'])
             data['closedAt'] = (db.execute('SELECT closed_at FROM task_lifecycle WHERE task=?', (row['id'],)).fetchone() or [None])[0]
-            data.update(createdAt=db.execute('SELECT MIN(at) FROM activity WHERE entity=?', (row['id'],)).fetchone()[0], group=row['group_id'], main=bool(row['main']), status=row['status'],
+            data.update(createdAt=db.execute('SELECT MIN(at) FROM activity WHERE entity=?', (row['id'],)).fetchone()[0], group=row['group_id'], main=bool(row['main']), status='closed' if data['closedAt'] else row['status'],
                 allowedActions=[] if data['closedAt'] else [
                     *(['resume'] if row['status'] == 'paused' else ['pause'] if row['status'] == 'pending' else []),
                     'close',
                 ],
-                steps=[dict(s, status='pending', detail='尚未开始执行') for s in (flow['steps'] if flow else [])],
+                steps=[dict(s, status='pending', detail='尚未开始执行') for s in (flow['steps'] if flow else [{'id': 'skill', 'name': self.skill_name(draft.skill), 'skill': draft.skill}] if draft.skill else [])],
                 attachments=[{'id': a['id'], 'name': a['name'], 'size': a['size']} for a in db.execute(
                     'SELECT id,name,length(data) size FROM attachment WHERE group_id=? ORDER BY id', (row['group_id'],))],
                 history=[f"{e['at']} · {e['action']}" for e in db.execute('SELECT * FROM activity WHERE entity=? ORDER BY at', (row['id'],))],
-                configurationIssue='' if flow else '所选工作流已不存在，请重新配置。')
+                configurationIssue='' if flow or draft.skill else '所选工作流已不存在，请重新配置。')
         return data
 
     def scheduling_state(self, owner, task):
@@ -491,6 +689,18 @@ class PortalService:
             db.execute('UPDATE knowledge.source SET checked=? WHERE owner=? AND id=?',
                        (json.dumps(current, ensure_ascii=False), owner, identity))
 
+    def work_summary(self, owner, role, period, start, *, text=None, generated_at=None):
+        key = (owner, role, period, start)
+        with self.db() as db:
+            if text is not None:
+                db.execute("""INSERT INTO work_summary (owner, role, period, start, text, generated_at)
+                              VALUES (?, ?, ?, ?, ?, ?)
+                              ON CONFLICT(owner, role, period, start) DO UPDATE SET
+                              text=excluded.text, generated_at=excluded.generated_at""", (*key, text, generated_at))
+            row = db.execute("""SELECT text, generated_at AS generatedAt FROM work_summary
+                                WHERE owner=? AND role=? AND period=? AND start=?""", key).fetchone()
+            return dict(row) if row else None
+
     def board(self, owner):
         flows = self.workflows()
         with self.db() as db:
@@ -504,8 +714,8 @@ class PortalService:
         paused = body.pop('paused', None)
         if {'isDefault', 'replacementDefault'} & body.keys():
             raise IdentityError('已取消默认工作空间设置。', 422)
-        if {'products', 'projects', 'product', 'project'} & body.keys():
-            raise IdentityError('产品与项目由任务配置。', 422)
+        if {'product', 'project'} & body.keys():
+            raise IdentityError('请使用关联产品和关联项目列表。', 422)
         if paused is not None and not isinstance(paused, bool):
             raise IdentityError('工作空间状态无效。', 422)
         if isinstance(body.get('description'), str):
@@ -579,14 +789,18 @@ class PortalService:
             self._event(db, id, owner, '工作空间配置或启用状态已更新')
         return {'id': id, 'inaccessiblePaths': [path for path, result in fresh_checks.items() if not result['accessible']]}
 
-    def create_task(self, owner, body, files, key):
-        if not key or len(key) > 160:
-            raise IdentityError('创建任务需要有效的幂等标识。', 422)
+    @staticmethod
+    def _validate_attachments(files):
         if len(files) > 5:
             raise IdentityError('最多上传 5 个附件。', 422)
         for name, content in files:
             if not name or len(name) > 240 or '/' in name or '\\' in name or any(ord(c) < 32 for c in name) or not re.search(r'\.(md|txt|pdf|docx|xlsx|png|jpe?g)$', name, re.I) or len(content) > MAX_FILE:
                 raise IdentityError('附件名称、类型或大小不符合要求（每个最多 20 MB）。', 422)
+
+    def create_task(self, owner, body, files, key, *, role='tester', started=()):
+        if not key or len(key) > 160:
+            raise IdentityError('创建任务需要有效的幂等标识。', 422)
+        self._validate_attachments(files)
         signature = sha(json.dumps([body, [(n, sha(b)) for n, b in files]], sort_keys=True, ensure_ascii=False).encode())
         key = 'create:' + key
         with self.db() as db:
@@ -607,14 +821,9 @@ class PortalService:
             for space, scope in related_scopes.items()
         ):
             raise IdentityError('关联任务的产品与项目必须对应所选关联工作空间。', 422)
-        fields = {k: v for k, v in body.items() if k not in {'relatedWorkspaces', 'relatedTaskScopes'}}
-        flow_ids = {f['id'] for f in self.workflows()}
-        if body.get('workflow') not in flow_ids:
-            raise IdentityError('请选择有效工作流。', 422)
-        # Reserve a number in a separate transaction; failed creations never reuse IDs.
-        with self.db() as db:
-            number = db.execute('INSERT INTO sequence DEFAULT VALUES').lastrowid
-        group = f'TASK-{datetime.now().year}-{number:05d}'
+        fields = {k: v for k, v in body.items()
+                  if k not in {'relatedWorkspaces', 'relatedTaskScopes', 'relationships'}}
+        links = body.get('relationships', [])
         try:
             with self.db() as db:
                 old = db.execute('SELECT * FROM request WHERE owner=? AND key=?', (owner, key)).fetchone()
@@ -622,52 +831,88 @@ class PortalService:
                     if old['signature'] != signature:
                         raise IdentityError('同一提交标识对应的内容已变化，请重新提交。', 409)
                     return json.loads(old['result'])
+                group = None
                 for index, space in enumerate(spaces):
                     ws = self._row(db, owner, space, 'workspace')
                     if ws['status'] == 'paused':
                         raise IdentityError('工作空间已暂停，请恢复后创建任务。', 409)
-                    self._read(ws)
-                    id = group + ('-M' if index == 0 else f'-R{index:02d}')
-                    scope = {'products': [], 'projects': [], **related_scopes.get(space, {})} if index else {}
+                    workspace, _ = self._read(ws)
+                    id = self._next_task_id(db, workspace)
+                    if group is None:
+                        group = id
+                    scope = {'planType': 'manual', 'planAt': '', 'planInterval': '', 'products': [], 'projects': [], **related_scopes.get(space, {})} if index else {}
                     value = TaskDraft.model_validate({**fields, **scope, 'id': id, 'workspace': space})
-                    if not value.description and not files:
-                        raise IdentityError('请填写需求与工作目标，或上传需求附件。', 422)
+                    if not value.projects:
+                        value.projects = workspace.projects
+                    if not value.products:
+                        value.products = workspace.products
+                    self._check_task_name(db, owner, value)
+                    if not value.description:
+                        raise IdentityError('请填写任务描述。', 422)
+                    self._validate_execution(value, role, task_choices=bool(value.executionType))
                     row = {'id': id, 'kind': 'task'}
                     self._write(db, row, value, create=True)
                     db.execute("INSERT INTO entity(id,kind,owner,group_id,main,workspace,status) VALUES (?, 'task', ?, ?, ?, ?, 'pending')", (id, owner, group, int(index == 0), space))
-                    self._record_references(db, id, value.workflow)
+                    self._record_references(db, id, value)
                     self._event(db, id, owner, '创建主任务' if index == 0 else '创建关联任务')
                 for name, content in files:
                     db.execute('INSERT INTO attachment VALUES (?, ?, ?, ?)', (str(uuid.uuid4()), group, name, content))
-                result = {'id': group+'-M', 'group': group}
+                self._save_task_links(db, owner, group, links, started)
+                result = {'id': group, 'group': group}
                 db.execute('INSERT INTO request VALUES (?, ?, ?, ?)', (owner, key, signature, json.dumps(result)))
             return result
         except Exception:
             raise
 
-    def update_task(self, owner, id, body):
+    def update_task(self, owner, id, body, *, files=(), role='tester', started=()):
+        self._validate_attachments(files)
         fields = dict(body)
         expected = fields.pop('expectedRevision', None)
-        flows = {f['id'] for f in self.workflows()}
+        links = fields.pop('relationships', None)
         with self.db() as db:
             row = self._row(db, owner, id, 'task')
             draft, revision = self._read(row)
             if expected != revision:
                 raise IdentityError('任务配置已被修改，请保留草稿并重新加载后核对。', 409)
+            if db.execute('SELECT 1 FROM task_lifecycle WHERE task=? AND closed_at IS NOT NULL', (id,)).fetchone():
+                raise IdentityError('任务已关闭，不能修改。', 409)
+            priority_only = set(fields) == {'priority'} and links is None and not files
+            value = TaskDraft.model_validate({**draft.model_dump(), **fields})
+            if not row['main'] and value.planType != 'manual':
+                raise IdentityError('请在主任务中设置执行计划。', 422)
+            if priority_only:
+                if value.priority != draft.priority:
+                    self._write(db, row, value, expected=revision.split(":", 1)[1])
+                    db.execute('UPDATE entity SET version=version+1 WHERE id=?', (id,))
+                    self._event(db, id, owner, '修改任务优先级')
+                return {'id': id}
             if row['status'] not in ('pending', 'paused'):
                 raise IdentityError('当前任务状态不允许修改配置。', 409)
-            value = TaskDraft.model_validate({**draft.model_dump(), **fields})
             if value.id != id or value.workspace != row['workspace']:
                 raise IdentityError('任务标识及所属工作空间不能修改。', 422)
-            if value.workflow not in flows:
-                raise IdentityError('请选择有效工作流。', 422)
-            if not value.description and not db.execute('SELECT 1 FROM attachment WHERE group_id=?', (row['group_id'],)).fetchone():
-                raise IdentityError('需求正文和附件不能同时为空。', 422)
+            for field in ('products', 'projects'):
+                if field in fields and not getattr(value, field):
+                    workspace, _ = self._read(self._row(db, owner, row['workspace'], 'workspace'))
+                    setattr(value, field, getattr(workspace, field))
+            if value.title != draft.title:
+                self._check_task_name(db, owner, value)
+            if not value.description:
+                raise IdentityError('请填写任务描述。', 422)
+            self._validate_execution(value, role, task_choices=value.workflow != draft.workflow)
+            if links is not None:
+                if id in started:
+                    raise IdentityError('任务已启动，不能修改关联关系。', 409)
+                self._save_task_links(db, owner, id, links, started)
+            count = db.execute('SELECT count(*) FROM attachment WHERE group_id=?',
+                               (row['group_id'],)).fetchone()[0]
+            if files and count + len(files) > 5:
+                raise IdentityError('任务最多保留 5 个附件。', 422)
+            for name, content in files:
+                db.execute('INSERT INTO attachment VALUES (?, ?, ?, ?)',
+                           (str(uuid.uuid4()), row['group_id'], name, content))
             self._write(db, row, value, expected=revision.split(":", 1)[1])
             db.execute('UPDATE entity SET version=version+1 WHERE id=?', (id,))
-            if db.execute('SELECT 1 FROM task_lifecycle WHERE task=? AND closed_at IS NOT NULL', (id,)).fetchone():
-                raise IdentityError('任务已关闭，不能修改', 409)
-            self._record_references(db, id, value.workflow, replace=True)
+            self._record_references(db, id, value, replace=True)
             self._event(db, id, owner, '修改任务配置')
         return {'id': id}
 

@@ -55,7 +55,7 @@ def _create_gateway(
     if provider == "openai_compatible":
         from breezepal.runtime.llm.providers.openai_compatible import OpenAICompatibleProvider
         from breezepal.foundation.paths import app_setting
-        key = (app_setting('API_KEY') if api_key_env in (None, 'BREEZEPAL_API_KEY', 'BEIVYMATE_API_KEY')
+        key = (app_setting('API_KEY') if api_key_env in (None, 'BREEZEPAL_API_KEY')
                else os.environ.get(api_key_env))
         return LLMGateway(OpenAICompatibleProvider(LLMConnectionConfig(
             base_url=base_url, api_key=key, timeout=timeout), max_retries=max_retries))

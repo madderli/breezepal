@@ -27,15 +27,16 @@ for (const [scenario, route] of [
     });
     await page.goto("/#skills");
     const logo = page.getByRole("img", { name: "BreezePal", exact: true });
-    await expect(logo).toHaveAttribute("src", "/breezepal-brand-light.png");
+    await expect(logo).toHaveAttribute("src", "/breezepal-logo.png");
     await logo.evaluate((img: HTMLImageElement) => img.decode());
     await page.getByLabel("用户名", { exact: true }).fill("test-user");
     await page.getByLabel("密码", { exact: true }).fill("not-a-real-password");
     await page.getByRole("button", { name: "登录", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(route + "$"));
-    await expect(logo).toHaveAttribute("src", "/breezepal-brand-dark.png");
+    await expect(logo).toHaveAttribute("src", "/breezepal-home-logo.png");
     await logo.evaluate((img: HTMLImageElement) => img.decode());
-    await expect(page.locator(".ps-role-pill")).toHaveText("测试工程师");
+    await expect(page.locator(".ps-account-copy small")).toHaveText("测试工程师");
+    await expect(page.getByRole("complementary", { name: "产品导航" })).toHaveCSS("width", "250px");
     await expect(page.getByRole("button", { name: "进入 Agent" })).toHaveCount(0);
     if (scenario === "completed task awaiting closure") {
       await expect(page.getByText("待关闭", { exact: true })).toBeVisible();
@@ -235,7 +236,7 @@ test("task detail and statistics use the task's own products and projects", asyn
   await page.goto(`/#task/${board.tasks[0].id}`);
   await expect(page.getByText("产品 · 门诊收费、移动支付", { exact: true })).toBeVisible();
   await expect(page.getByText("项目 · 二期试点", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "分析统计", exact: true }).click();
+  await page.goto("/#analytics");
   const search = page.getByRole("searchbox", { name: "搜索统计任务" });
   const total = page.locator(".ad-metrics > div").first().locator("strong");
   await expect(total).toHaveText("2");
@@ -302,4 +303,122 @@ test("credentials go to the API, failed login never creates a browser session", 
     await page.evaluate(() => sessionStorage.getItem("beivy-demo-session")),
   ).toBeNull();
   await expect(page.getByLabel("密码", { exact: true })).toHaveValue("");
+});
+
+test("sidebar aligns the logo and uses one highlight across each navigation row", async ({ page }) => {
+  const board = boardFixture();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith("/session") ? session : path.endsWith("/workbench") ? board : [] });
+  });
+  await page.goto("/#home");
+  const sidebar = page.getByRole("complementary", { name: "产品导航" });
+  const workspace = sidebar.locator(".ps-workspace-heading");
+  await workspace.hover();
+  const workbench = await sidebar.getByRole("button", { name: "我的工作台" }).boundingBox();
+  const row = await workspace.boundingBox();
+  expect(row?.x).toBe(workbench?.x);
+  expect(row?.width).toBe(workbench?.width);
+  const icon = await workspace.locator('[data-sidebar-icon="workspaces"]').boundingBox();
+  const chevron = await workspace.locator('[data-sidebar-icon="chevron"]').boundingBox();
+  expect(icon!.x + icon!.width).toBeLessThan(chevron!.x);
+  await expect(workspace).toHaveCSS("background-color", "rgb(242, 246, 238)");
+  await workspace.getByRole("button", { name: "工作空间", exact: true }).click();
+  await expect(workspace).toHaveCSS("background-color", "rgb(233, 240, 228)");
+  const tool = sidebar.getByRole("button", { name: "工作流", exact: true });
+  await tool.click();
+  await expect(tool).toHaveCSS("background-color", "rgb(233, 240, 228)");
+  const head = await sidebar.locator(".ps-topbar").boundingBox();
+  const logo = await sidebar.getByRole("img", { name: "BreezePal" }).boundingBox();
+  expect(logo!.x - head!.x).toBeCloseTo(head!.x + head!.width - logo!.x - logo!.width, 0);
+  expect(logo!.y - head!.y).toBeGreaterThan(10);
+  expect(Math.abs((logo!.y - head!.y) - (head!.y + head!.height - logo!.y - logo!.height))).toBeLessThanOrEqual(1);
+  const dimensions = await sidebar.getByRole("img", { name: "BreezePal" }).evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  });
+  expect(dimensions).toEqual([2172, 724]);
+});
+
+test("workbench greeting and all Breela avatars share the local daypart", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const board = boardFixture();
+  board.tasks = board.tasks.filter((task) => task.status === "pending");
+  await page.route("**/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/conversations/global/messages") && route.request().method() === "POST") {
+      return route.fulfill({ status: 502, json: { message: "模型调用失败，请检查密钥和连接。" } });
+    }
+    if (path.includes("/workbench/summaries/")) return route.fulfill({ body: "null", contentType: "application/json" });
+    if (path.endsWith("/documents")) return route.fulfill({ json: { items: [] } });
+    const catalog = {
+      defaults: { general: "chat" },
+      services: [{ id: "local", name: "本机", enabled: true, configured: true }],
+      models: [{ id: "chat", name: "测试模型", serviceId: "local", enabled: true }],
+    };
+    return route.fulfill({ json: path.endsWith("/session") ? session : path.endsWith("/workbench") ? board :
+      path.endsWith("/models") ? catalog : path.endsWith("/models/lifecycle") ? { models: {} } : path.endsWith("/model") ? { model: "" } : [] });
+  });
+  for (const [hour, daypart, greeting, taskDay, taskTime] of [
+    [7, "morning", "早上好", 24, "今天"],
+    [12, "noon", "中午好", 23, "昨天"],
+    [15, "afternoon", "下午好", 19, "5天前"],
+    [18, "evening", "晚上好", 24, "今天"],
+    [2, "night", "凌晨好", 19, "5天前"],
+  ] as const) {
+    board.tasks[0].history = [`${new Date(2026, 11, taskDay, 6, 5).toISOString()} · 创建任务`];
+    board.tasks[0].expectedDeliveryAt = "2026-12-25T17:00";
+    await page.clock.setFixedTime(new Date(2026, 11, 24, hour));
+    await page.goto("/#workbench");
+    await page.reload();
+    const workbench = page.locator(".workbench-frame");
+    await expect(workbench.locator(".shared-task-deadline")).toHaveText("明天到期");
+    await expect(workbench.locator(".workbench-task-open")).toHaveAttribute("title", new RegExp(taskTime + " 06:05"));
+    await expect(workbench.getByRole("heading", { level: 1 })).toContainText(greeting);
+    await expect(workbench.locator(".workbench-intro .agent-daypart-avatar")).toHaveAttribute("data-daypart", daypart);
+    await expect(workbench.locator(".workbench-agent header .agent-daypart-avatar")).toHaveAttribute("data-daypart", daypart);
+  }
+  for (const path of ["/breezepal-home-logo.png", "/breezepal-agent-dayparts-transparent.png"]) {
+    const alpha = await page.evaluate(async (url) => {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d")!;
+      context.drawImage(img, 0, 0);
+      return context.getImageData(0, 0, 1, 1).data[3];
+    }, path);
+    expect(alpha).toBe(0);
+  }
+  const agent = page.getByRole("complementary", { name: "Breela 对话" });
+  await expect(agent.getByText("在线 · 随时为你答疑")).toBeVisible();
+  await expect(page.locator(".workbench-intro")).toContainText("有 1 件重点工作");
+  const opening = agent.locator(".workbench-agent-welcome");
+  await expect(opening).toContainText("我是 Breela，有什么想问的随时找我。今天有 1 件重点工作");
+  await expect(opening).toContainText("今天没有需要确认的报告。");
+  await expect(opening).toHaveCSS("font-size", "13px");
+  await expect(agent.getByRole("textbox", { name: "对话内容" })).toHaveCSS("font-size", "13px");
+  const welcome = await agent.locator(".workbench-agent-welcome").boundingBox();
+  const question = await agent.getByRole("button", { name: "今天先处理什么？" }).boundingBox();
+  const editor = await agent.getByRole("textbox", { name: "对话内容" }).boundingBox();
+  const picker = await agent.getByRole("combobox", { name: "模型" }).boundingBox();
+  expect(question!.y - welcome!.y - welcome!.height).toBeLessThan(24);
+  expect(picker!.y - editor!.y - editor!.height).toBeGreaterThanOrEqual(10);
+  await expect(agent.getByLabel("模型", { exact: true }).locator("option:checked")).toHaveText("测试模型");
+  await agent.getByRole("button", { name: "今天先处理什么？" }).click();
+  await expect(agent.getByRole("textbox", { name: "对话内容" })).toHaveValue("今天先处理什么？");
+  const send = agent.getByRole("button", { name: "发送消息" });
+  await expect(send).toHaveCSS("background-color", "rgb(44, 112, 85)");
+  await expect(send).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(agent.getByRole("combobox", { name: "模型" })).toHaveCSS("font-size", "13px");
+  await send.click();
+  const connection = agent.locator(".workbench-agent-connection");
+  await expect(connection.getByText("掉线")).toBeVisible();
+  await expect(connection.getByRole("alert")).toHaveText("模型调用失败，请检查密钥和连接。");
+  await expect(agent.locator("form").getByRole("alert")).toHaveCount(0);
+  await page.setViewportSize({ width: 420, height: 820 });
+  const row = page.locator(".workbench-list .shared-task-row").first();
+  await expect(row.locator(".shared-task-chevron")).toBeVisible();
+  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBeTruthy();
 });

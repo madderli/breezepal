@@ -1,29 +1,10 @@
 /** UI-facing API contracts. Business identities and states are owned by the backend. */
-export type Status =
-  | "running"
-  | "review"
-  | "blocked"
-  | "pending"
-  | "completed"
-  | "paused"
-  | "failed"
-  | "queued"
-  | "authorization"
-  | "uncertain"
-  | "stopped";
-export const statusLabels: Record<Status, string> = {
-  running: "执行中",
-  review: "待确认",
-  blocked: "被阻碍",
-  pending: "待执行",
-  completed: "已完成",
-  paused: "已暂停",
-  failed: "失败",
-  queued: "排队中",
-  authorization: "待授权",
-  uncertain: "状态待核实",
-  stopped: "已停止",
-};
+export const statusLabels = {
+  pending: "待执行", running: "执行中", review: "待确认", paused: "已暂停",
+  failed: "失败", completed: "已完成", closed: "已关闭",
+} as const;
+export type Status = keyof typeof statusLabels;
+export const planIntervals = { daily: "每天", weekdays: "工作日", weekly: "每周", monthly: "每月" };
 export type Step = {
   id: string;
   name: string;
@@ -59,7 +40,39 @@ export type ConversationOperation = {
   status: "queued" | "running" | "completed" | "failed";
   message?: string;
 };
+export type TaskLink = { taskId: string; direction: "predecessor" | "successor" | "parallel" };
+
+export type TaskOutputSetting = {
+  stepId: string;
+  outputId: string;
+  deliverable: boolean;
+  directory: string;
+};
+
+export const taskPriorities = ["urgent", "high", "medium", "low"] as const;
+export type TaskPriority = (typeof taskPriorities)[number];
+export const priorityLabels: Record<TaskPriority, string> = {
+  urgent: "紧急", high: "高", medium: "中", low: "低",
+};
+export function taskPriorityOrder(left: Task, right: Task) {
+  return taskPriorities.indexOf(left.priority ?? "medium") - taskPriorities.indexOf(right.priority ?? "medium") ||
+    (right.createdAt ?? "").localeCompare(left.createdAt ?? "");
+}
+
 export type Task = {
+  planType?: "manual" | "scheduled" | "recurring";
+  planAt?: string;
+  planInterval?: keyof typeof planIntervals | "";
+  statusReason?: string;
+  awaitingStepReview?: boolean;
+  expectedDeliveryAt?: string;
+  priority?: TaskPriority;
+  outputSettings?: TaskOutputSetting[];
+  skill?: string;
+  executionType?: "workflow" | "skill" | "";
+  reviewSteps?: string[];
+  relationships?: TaskLink[];
+  blockedBy?: string[];
   products?: string[];
   projects?: string[];
   createdAt?: string;

@@ -107,8 +107,8 @@ test("damaged local cache falls back to usable initial state", async ({
 }) => {
   await page.goto("/?ui=skills");
   await page.evaluate(() => {
-    localStorage.setItem("beivymate.ui.v1.skills", "broken JSON");
-    localStorage.setItem("beivymate.ui.v1.models", "null");
+    localStorage.setItem("breezepal.ui.v1.skills", "broken JSON");
+    localStorage.setItem("breezepal.ui.v1.models", "null");
   });
   await page.reload();
   await expect(page.getByRole("heading", { name: "我的技能库" })).toBeVisible();

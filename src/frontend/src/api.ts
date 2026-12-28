@@ -137,10 +137,11 @@ export const api = {
     revision: string,
     idempotencyKey: string,
     reason?: string,
+    runId?: string,
   ) =>
     request(`/tasks/${key(id)}/actions`, {
       method: "POST",
-      body: JSON.stringify({ action, expectedRevision: revision, reason }),
+      body: JSON.stringify({ action, expectedRevision: revision, reason, runId }),
       headers: { "Idempotency-Key": idempotencyKey },
     }),
   artifact: (task: string, step: string, runId?: string) =>

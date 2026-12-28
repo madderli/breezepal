@@ -25,17 +25,30 @@ def prepare(portal, data_dir, owner, task_id, directory, run_id):
     workspace = next(w for w in board['workspaces'] if w['id'] == task['workspace'])
     if workspace['paused'] or task['status'] == 'paused':
         raise ValueError('请先恢复工作区和任务')
-    paths = list(portal.workflow_root.glob('*.md'))
-    paths += list(portal.custom_workflow_root.glob('*.md'))
-    path = next((p for p in paths if load_workflow_definition(p).id == task['workflow']), None)
-    if path is None:
-        raise ValueError('工作流已不存在')
-    if hasattr(portal,'skill_center'):
-        import hashlib
-        with portal.skill_center.registry.db() as registry_db:
-            tracked=registry_db.execute("SELECT 1 FROM resource WHERE kind='workflow' AND id=?",(task['workflow'],)).fetchone()
-        if tracked:
-            portal.skill_center.registry.require_published('workflow',task['workflow'],hashlib.sha256(path.read_bytes()).hexdigest())
+    if task.get('skill'):
+        from breezepal.configuration.models import WorkflowDefinition, WorkflowStepDefinition
+        skill = portal.skill_center.require_published(task['skill'])
+        path, _ = portal.skill_center._entry(task['skill'])
+        definition = WorkflowDefinition(
+            id=task['skill'], name=skill['name'], steps=[task['skill']],
+            step_definitions=[WorkflowStepDefinition(id='skill', skill=task['skill'],
+                inputs=['requirement'], authorization_mode='auto')],
+        )
+    else:
+        paths = list(portal.workflow_root.glob('*.md'))
+        paths += list(portal.custom_workflow_root.glob('*.md'))
+        path = next((p for p in paths if load_workflow_definition(p).id == task['workflow']), None)
+        if path is None:
+            raise ValueError('工作流已不存在')
+        definition = load_workflow_definition(path)
+        if hasattr(portal, 'skill_center'):
+            import hashlib
+            registry = portal.skill_center.registry
+            with registry.db() as registry_db:
+                tracked = registry_db.execute("SELECT 1 FROM resource WHERE kind='workflow' AND id=?",
+                                              (task['workflow'],)).fetchone()
+            if tracked:
+                registry.require_published('workflow', task['workflow'], hashlib.sha256(path.read_bytes()).hexdigest())
     content = task['description']
     sources = []
     for attachment in task['attachments']:
@@ -53,8 +66,8 @@ def prepare(portal, data_dir, owner, task_id, directory, run_id):
     from breezepal.application.composition import PROJECT_ROOT, TEMPLATE_ROOT
     policy = portal.skill_center.require_published if hasattr(portal, 'skill_center') else None
     builtin_root = portal.skill_center.builtin if hasattr(portal, 'skill_center') else TEMPLATE_ROOT
-    catalog_specs = SkillCatalog(builtin_root, getattr(portal, 'skill_root', data_dir / 'configuration/skills'), publication_policy=policy)
-    specs = [catalog_specs.get(step.skill) for step in load_workflow_definition(path).resolved_steps()]
+    catalog_specs = SkillCatalog(builtin_root, getattr(portal, 'skill_root', data_dir / 'configuration/skills'), publication_policy=policy, requested=definition.steps)
+    specs = [catalog_specs.get(step.skill) for step in definition.resolved_steps()]
     gateway, model_name = None, ''
     if any(spec.executor != 'test_execution' and not spec.model for spec in specs):
         if hasattr(portal, 'model_catalog') and portal.model_catalog.exists(owner):
@@ -79,28 +92,27 @@ def prepare(portal, data_dir, owner, task_id, directory, run_id):
     from breezepal.application.model_binding import resolve_model
     def resolve_skill_model(spec):
         if hasattr(portal,'model_catalog') and portal.model_catalog.exists(owner):
-            from breezepal.markdown.metadata import read_markdown
-            entry,_=portal.skill_center._entry(spec.id)
-            meta,_=read_markdown(entry)
-            preference=meta.get('model_preference')
-            if isinstance(preference,str):
-                import json
-                preference=json.loads(preference)
-            return portal.model_catalog.gateway(owner,purpose='skill',selection={**(preference or {}),'mode':'specific','model':spec.model} if spec.model else preference,
-                task=task_id,required=['structured'])
+            preference = portal.skill_center.require_published(spec.id).get('modelPreference')
+            return portal.model_catalog.gateway(owner, purpose='skill',
+                selection={**(preference or {}), 'mode': 'specific', 'model': spec.model} if spec.model else preference,
+                task=task_id, required=['text'] if spec.executor == 'instructions' else ['structured'])
         return None
     agent = create_tester_agent(str(path), gateway, model_name, builtin_skill_root=builtin_root, locale=task['locale'], skill_policy=policy, skill_model_resolver=resolve_skill_model,
         model_resolver=lambda identity: resolve_model(identity, PROJECT_ROOT / 'resources/configuration/llm/model', data_dir / 'configuration/models'),
-        custom_skill_root=getattr(portal, 'skill_root', data_dir / 'configuration/skills'), design_store=case_store, execution_service=execution)
+        custom_skill_root=getattr(portal, 'skill_root', data_dir / 'configuration/skills'), design_store=case_store, execution_service=execution,
+        workflow_definition=definition if task.get('skill') else None)
+    product = next(iter(task['products']), workspace['product'])
+    project = next(iter(task['projects']), workspace['project'])
     context = AgentContext()
-    context.set('requirement', Requirement(id=task['group'], title=task['title'], content=content))
+    requirement_id = task['group'] if task_id.startswith('TASK-') else task_id
+    context.set('requirement', Requirement(id=requirement_id, title=task['title'], content=content))
     context.set_role('tester'); context.set_locale(task['locale']); context.set_scope('global')
     for key, value in {
         'owner_id': owner, 'actor': 'agent:tester', 'maintainer': owner,
-        'task_id': task_id, 'workspace_id': workspace['id'], 'product_id': workspace['product'] or None,
-        'project_id': workspace['project'] or None, 'default_analysis_strategy': task['analysisStrategy'],
+        'task_id': task_id, 'workspace_id': workspace['id'], 'product_id': product or None,
+        'project_id': project or None, 'default_analysis_strategy': task['analysisStrategy'],
         'document_store_directory': str(data_dir / 'work/documents'),
-        'target_versions': {workspace['product']: task['version']} if workspace['product'] else {},
+        'target_versions': {product: task['version']} if product else {},
         'portal_snapshot': {'task': task, 'workspace': workspace, 'attachments': sources},
         'product_catalog': catalog.model_dump(mode='json') if catalog else None,
         'task_output_directory': task.get('outputDirectory') or task.get('testCasesPath') or None,
@@ -111,18 +123,43 @@ def prepare(portal, data_dir, owner, task_id, directory, run_id):
     preferences = data_dir / 'configuration/preferences.md'
     settings = read_markdown(preferences)[0] if preferences.exists() else {}
     context.set('user_output_directory', settings.get('outputDirectory'))
-    root = output_root(data_dir / 'work/documents/deliverables', task=context.get('task_output_directory'),
-        workspace=context.get('workspace_output_directory'), user=context.get('user_output_directory'))
-    root.mkdir(parents=True, exist_ok=True)
     import tempfile
-    with tempfile.TemporaryFile(dir=root):
-        pass
-    context.set('task_output_directory', str(root))
+    if task['executionType'] or task['outputSettings']:
+        routes = {(item['stepId'], item['outputId']): item for item in task['outputSettings']}
+        groups = {}
+        checked = set()
+        for step, spec in zip(definition.resolved_steps(), specs):
+            step_roots = {}
+            for output in spec.output_policies:
+                setting = routes.get((step.id, output.id), {})
+                deliverable = setting.get('deliverable', output.asset)
+                default = directory / ('deliverables' if deliverable else 'steps')
+                selected = output_root(default, task=setting.get('directory'))
+                if selected not in checked:
+                    with tempfile.TemporaryFile(dir=selected):
+                        pass
+                    checked.add(selected)
+                step_roots[output.id] = {
+                    'root': str(selected), 'deliverable': deliverable, 'filename': output.filename,
+                }
+            groups[step.id] = step_roots
+        context.set('task_output_routes', groups)
+        context.set('task_output_directory', str(directory / 'steps'))
+    else:
+        root = output_root(data_dir / 'work/documents/deliverables', task=context.get('task_output_directory'),
+            workspace=context.get('workspace_output_directory'), user=context.get('user_output_directory'))
+        with tempfile.TemporaryFile(dir=root):
+            pass
+        context.set('task_output_directory', str(root))
+
+
     knowledge = KnowledgeService(KNOWLEDGE_ROOT).select(KnowledgeQuery(role='tester', locale=task['locale']))
     context.set_knowledge(knowledge); context.set('frozen_knowledge', knowledge)
+    choices = dict(entry.rsplit(':', 1) for entry in task['reviewSteps'])
     for step in agent._workflow.definition.resolved_steps():
-        if 'review_mode' not in step.model_fields_set:
-            step.review_mode = task['reviewMode']
+        review = choices.get(step.id, 'inherit') if task['reviewMode'] == 'combination' else task['reviewMode']
+        if review != 'inherit' and (task['executionType'] or 'review_mode' not in step.model_fields_set):
+            step.review_mode = review
     state = agent._runtime.start(agent._workflow, context, directory / 'checkpoint.json', execute=False, run_id=run_id)
     frozen = AgentContext.restore(state.context)
     available = set()
@@ -133,7 +170,7 @@ def prepare(portal, data_dir, owner, task_id, directory, run_id):
         spec = agent._runtime._skill_registry.get(step.skill).definition
         available.update(f'steps.{step.id}.{name}' for name in spec.outputs)
     if any(s.executor == 'test_design' for s in [agent._runtime._skill_registry.get(step.skill).definition for step in state.workflow.resolved_steps()]):
-        if not workspace['product'] or workspace['product'] not in catalog.products:
+        if not product or product not in catalog.products:
             raise ValueError('测试设计需要工作区产品标识与产品功能目录匹配')
 
 
@@ -168,6 +205,9 @@ def restore_runtime(state: Checkpoint, data_dir: Path, directory: Path, *, vault
             from breezepal.agent.tester.skills.test_execution import TestExecutionSkill
             from breezepal.execution.service import ExecutionService
             executor = TestExecutionSkill(ExecutionService(data_dir / 'work/execution' / context.get('task_id'), context.get('task_id')))
+        elif spec.executor == 'instructions':
+            from breezepal.runtime.instruction_skill import InstructionSkill
+            executor = InstructionSkill(gateway, model)
         elif spec.executor == 'test_report':
             from breezepal.agent.tester.skills.test_report import TestReportSkill
             from breezepal.reporting.report import ReportService

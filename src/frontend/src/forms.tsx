@@ -2,9 +2,12 @@ import { WorkspaceEditor, type WorkspaceDraft, type WorkspaceKnowledge } from ".
 import { useEffect, useRef, useState } from "react";
 import { api, request } from "./api";
 import { Dialog } from "./components";
-import { AttachmentInput } from "./attachments";
-import { readTaskScope, TaskScopeFields } from "./TaskScopeFields";
-import { statusLabels, type Board, type Workspace, type Task } from "./model";
+import { taskTitleLength, taskTitleLimit, TaskDescription, TaskMoreFields, TaskScopeFields, readTaskScope, readWorkspaceLabels } from "./TaskScopeFields";
+import { TaskLinksFields } from "./TaskLinksFields";
+import { TaskOutputFields, useTaskOptions } from "./TaskOutputFields";
+import { TaskPriorityField } from "./TaskPriorityField";
+import { RequiredMark } from "./RequiredMark";
+import { statusLabels, type Board, type Workspace, type Task, type TaskLink, type TaskOutputSetting } from "./model";
 export function TaskForm({
   board,
   initial,
@@ -24,240 +27,176 @@ export function TaskForm({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [priority, setPriority] = useState(draft?.priority ?? "medium");
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [workspace, setWorkspace] = useState(
-    initial || draft?.workspace || board.workspaces[0]?.id || "",
+    initial || draft?.workspace || "",
   );
-  const [related, setRelated] = useState<string[]>([]);
-  const [workflow, setWorkflow] = useState(
-    draft?.workflow || board.workflows[0]?.id || "",
-  );
+  const { options, error: optionsError } = useTaskOptions();
+  const [outputSettings, setOutputSettings] = useState<TaskOutputSetting[]>(draft?.outputSettings ?? []);
+  const [links, setLinks] = useState<TaskLink[]>([]);
+  const [execution, setExecution] = useState<"workflow" | "skill">(draft?.skill ? "skill" : "workflow");
+  const [selection, setSelection] = useState(draft?.skill || draft?.workflow || "");
+  const [review, setReview] = useState(draft?.reviewMode || "inherit");
   const requestKey = useRef(crypto.randomUUID());
+  const choices = execution === "workflow" ? options?.workflows : options?.skills;
+  const selected = choices?.find((item) => item.id === selection);
+  const steps = execution === "workflow"
+    ? options?.workflows.find((item) => item.id === selection)?.steps ?? []
+    : options?.skills.filter((item) => item.id === selection).map((item) => ({ ...item, id: "skill" })) ?? [];
+  const source = board.workspaces.find((item) => item.id === workspace);
+  const invalidateRequest = () => { requestKey.current = crypto.randomUUID(); };
+
   return (
-    <Dialog
-      title="新建测试任务"
-      close={() => {
-        if (!busy) close();
-      }}
-    >
-      <form
-        noValidate
-        className="dialog-body"
-        onChange={() => {
-          requestKey.current = crypto.randomUUID();
-        }}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError("");
-          setBusy(true);
-          const data = new FormData(e.currentTarget);
-          const scopes = Object.fromEntries(related.map((id) => [id, readTaskScope(data, `:${id}`)]));
-          const scope = readTaskScope(data);
-          data.set("products", JSON.stringify(scope.products));
-          data.set("projects", JSON.stringify(scope.projects));
-          if (related.length) data.set("relatedTaskScopes", JSON.stringify(scopes));
-          data.set("relatedWorkspaces", JSON.stringify(related));
-          files.forEach((f) => data.append("attachments", f));
-          try {
-            const result = await api.createTask(data, requestKey.current);
-            await saved();
-            close();
-            created?.(result.id);
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <fieldset disabled={busy}>
-          <label>
-            任务名称
-            <input required name="title" defaultValue={draft?.title} />
-          </label>
-          <div className="form-grid">
-            <label>
-              主工作空间
-              <select
-                name="workspace"
-                required
-                value={workspace}
-                onChange={(e) => {
-                  setWorkspace(e.target.value);
-                  setRelated((old) =>
-                    old.filter((id) => id !== e.target.value),
-                  );
-                }}
-              >
-                {board.workspaces.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.shortName ?? w.id} · {w.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              工作流
-              <select
-                required
-                name="workflow"
-                value={workflow}
-                onChange={(e) => setWorkflow(e.target.value)}
-              >
-                {board.workflows.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <TaskScopeFields task={draft} />
-          <fieldset>
-            <legend>同步创建关联任务</legend>
-            {board.workspaces
-              .filter((w) => w.id !== workspace)
-              .map((w) => (
-                <div key={w.id}>
-                  <label className="checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={related.includes(w.id)}
-                      onChange={(e) =>
-                        setRelated((old) =>
-                          e.target.checked
-                            ? [...old, w.id]
-                            : old.filter((id) => id !== w.id),
-                        )
-                      }
-                    />
-                    {w.shortName ?? w.id} · {w.name}
-                  </label>
-                  {related.includes(w.id) && <TaskScopeFields suffix={`:${w.id}`} />}
-                </div>
+    <Dialog title="新建任务" className="wsd-dialog task-create-dialog" close={() => { if (!busy) close(); }}>
+      <form noValidate onChange={invalidateRequest} onSubmit={async (event) => {
+        event.preventDefault();
+        if (busy || !selected) return;
+        setError("");
+        const data = new FormData(event.currentTarget);
+        if (data.has("planType") && data.get("planType") !== "manual" && !data.get("planAt")) {
+          setError("请在更多配置中填写计划开始时间。");
+          return;
+        }
+        const title = String(data.get("title") ?? "").trim();
+        if (!title) {
+          setError("请填写任务名称。");
+          return;
+        }
+        if (taskTitleLength(title) > 60) {
+          setError(taskTitleLimit);
+          return;
+        }
+        if (!String(data.get("description") ?? "").trim()) {
+          setError("请填写任务描述。");
+          return;
+        }
+        data.set("outputSettings", JSON.stringify(outputSettings));
+        for (const [key, values] of Object.entries(readTaskScope(data))) {
+          data.set(key, JSON.stringify(values));
+        }
+        data.set("workspace", workspace);
+        data.set("priority", priority);
+        data.set("executionType", execution);
+        data.set(execution, selection);
+        data.set("reviewMode", review);
+        data.set("relationships", JSON.stringify(links));
+        if (review === "combination") {
+          const settings = steps.map((step, index) => {
+            const key = `review-step-${index}`;
+            const mode = data.get(key);
+            data.delete(key);
+            return `${step.id}:${mode}`;
+          });
+          data.set("reviewSteps", JSON.stringify(settings));
+        }
+        if (!String(data.get("version") ?? "").trim()) data.set("version", "未指定");
+        files.forEach((file) => data.append("attachments", file));
+        setBusy(true);
+        try {
+          const result = await api.createTask(data, requestKey.current);
+          await saved();
+          close();
+          created?.(result.id);
+        } catch (error) {
+          setError((error as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <div className="wsd-form-scroll">
+          <fieldset disabled={busy} className="wsd-fields">
+            <section className="wsd-section">
+              <h3><span>01</span>基本信息</h3>
+              <div className="task-identity-fields">
+                <label>
+                  任务名称 <RequiredMark />
+                  <input required name="title" aria-label="任务名称" maxLength={200} defaultValue={draft?.title} />
+                </label>
+                <label>任务编号<input className="task-readonly task-number-field" readOnly value="" /></label>
+                <label>
+                  所属工作空间 <RequiredMark />
+                  {initial ? (
+                    <input className="task-readonly" aria-label="所属工作空间" readOnly value={source?.name ?? initial} />
+                  ) : (
+                    <select aria-label="所属工作空间" required value={workspace} onChange={(event) => setWorkspace(event.target.value)}>
+                      <option value="">请选择</option>
+                      {board.workspaces.filter((item) => !item.paused).map((item) => (
+                        <option key={item.id} value={item.id}>{item.shortName ?? item.id} · {item.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </label>
+                <TaskPriorityField value={priority} change={(value) => { setPriority(value); invalidateRequest(); }} />
+              </div>
+              <TaskDescription description={draft?.description} files={files}
+                change={(value) => { setFiles(value); invalidateRequest(); }} />
+              <TaskScopeFields task={draft} workspace={source} />
+            </section>
+            <section className="wsd-section">
+              <TaskLinksFields board={board} links={links} onChange={(value) => { setLinks(value); invalidateRequest(); }} />
+            </section>
+            <section className="wsd-section">
+              <h3><span>03</span>执行配置</h3>
+              <div className="task-execution-fields">
+                <label>
+                  执行类型 <RequiredMark />
+                  <select aria-label="执行类型" value={execution} onChange={(event) => {
+                    setExecution(event.target.value as "workflow" | "skill");
+                    setSelection("");
+                    setOutputSettings([]);
+                  }}>
+                    <option value="workflow">工作流</option>
+                    <option value="skill">技能</option>
+                  </select>
+                </label>
+                <label>
+                  {execution === "workflow" ? "工作流" : "技能"} <RequiredMark />
+                  <select required aria-label={execution === "workflow" ? "工作流" : "技能"} value={selection} onChange={(event) => { setSelection(event.target.value); setOutputSettings([]); }}>
+                    <option value="">{choices?.length ? "请选择" : options ? "无可用选项" : "正在加载…"}</option>
+                    {choices?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label>
+                  确认方式
+                <select aria-label="确认方式" value={review} onChange={(event) => setReview(event.target.value)}>
+                  <option value="inherit">无需配置</option>
+                  <option value="manual">人工确认</option>
+                  <option value="auto">自动确认</option>
+                  <option value="combination">组合确认</option>
+                </select>
+                </label>
+              </div>
+              {optionsError && <p className="wsd-error" role="alert">{optionsError}</p>}
+              {review === "combination" && steps.map((step, index) => (
+                <label key={`${selection}:${step.id}`}>
+                  {index + 1}. {step.name}
+                  <select name={`review-step-${index}`} defaultValue={draft?.reviewSteps?.find((item) =>
+                    item.startsWith(`${step.id}:`))?.split(":").at(-1) ?? "inherit"}>
+                    <option value="inherit">沿用设置</option>
+                    <option value="manual">人工确认</option>
+                    <option value="auto">自动确认</option>
+                  </select>
+                </label>
               ))}
+              {selected && <TaskOutputFields key={`${execution}:${selection}`} steps={steps}
+                settings={outputSettings} onChange={(value) => { setOutputSettings(value); invalidateRequest(); }} />}
+              <TaskMoreFields task={draft} />
+            </section>
           </fieldset>
-          <div className="flow-preview">
-            {board.workflows
-              .find((w) => w.id === workflow)
-              ?.steps.map((s) => (
-                <span key={s.id}>
-                  <b>{s.name}</b>
-                </span>
-              ))}
-          </div>
-          <label>
-            需求与工作目标
-            <textarea
-              name="description"
-              required={!files.length}
-              defaultValue={draft?.description}
-            />
-          </label>
-          <AttachmentInput
-            value={files}
-            change={(f) => {
-              setFiles(f);
-              requestKey.current = crypto.randomUUID();
-            }}
-          />
-          <div className="form-grid">
-            <label>
-              目标版本
-              <input name="version" required defaultValue={draft?.version} />
-            </label>
-            <label>
-              环境标识
-              <input
-                name="environment"
-                defaultValue={draft?.environment}
-                placeholder="可选，执行测试前配置"
-              />
-            </label>
-            <label>
-              交付语言
-              <select name="locale" defaultValue={draft?.locale}>
-                <option value="zh-CN">中文</option>
-                <option value="en-US">英语</option>
-              </select>
-            </label>
-          </div>
-          <label>
-            任务类型
-            <select name="taskType" defaultValue={draft?.taskType}>
-              <option value="requirement">完整需求</option>
-              <option value="incremental">增量需求</option>
-              <option value="defect">缺陷验证</option>
-              <option value="regression">回归测试</option>
-            </select>
-          </label>
-          <label>
-            分析策略
-            <select
-              name="analysisStrategy"
-              defaultValue={draft?.analysisStrategy}
-            >
-              <option value="inherit">使用工作流或技能设置</option>
-              <option value="standard">标准</option>
-              <option value="simple">简要</option>
-              <option value="deep">深入</option>
-            </select>
-          </label>
-          <p className="muted strategy-help">
-            简要：聚焦直接相关规则与未知项；标准：覆盖常规分析维度；深入：进一步分析跨产品依赖、项目例外和版本影响。策略会保存到任务配置。
-          </p>
-          <label>
-            确认方式
-            <select name="reviewMode" defaultValue={draft?.reviewMode}>
-              <option value="manual">人工确认</option>
-              <option value="auto">自动确认</option>
-            </select>
-          </label>
-          <label>
-            客户产物目录
-            <input
-              name="outputDirectory"
-              defaultValue={draft?.outputDirectory}
-              placeholder="可选，留空继承工作空间或个人设置"
-            />
-          </label>
-          <label>
-            用例保存路径
-            <input
-              name="testCasesPath"
-              defaultValue={draft?.testCasesPath}
-              placeholder="可选，设计用例时配置"
-            />
-          </label>
-          <p className="muted">
-            编号、关联任务和附件会自动保存。创建后可编辑任务配置，并在运行面板中启动工作流。
-          </p>
-        </fieldset>
-        {error && (
-          <p role="alert" className="notice error">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button
-            className="secondary"
-            type="button"
-            onClick={close}
-            disabled={busy}
-          >
-            取消
-          </button>
-          <button
-            className="primary"
-            disabled={busy || !workspace || !workflow}
-          >
-            {busy ? "正在提交…" : "创建任务"}
-          </button>
+          {error && <p className="wsd-error" role="alert">{error}</p>}
         </div>
+        <footer className="wsd-form-footer">
+          <button type="button" className="wsd-secondary" onClick={close} disabled={busy}>取消</button>
+          <button type="submit" className="wsd-primary" disabled={busy || !workspace || !selected || source?.paused}>
+            {busy ? "保存中…" : "创建任务"}
+          </button>
+        </footer>
       </form>
     </Dialog>
   );
 }
+
 export function WorkspaceForm({
   workspace,
   workspaces = [],
@@ -290,6 +229,8 @@ export function WorkspaceForm({
     knowledgeSourceIds: w.knowledgeSourceIds ?? [],
     name: w.name,
     description: w.description ?? w.subtitle,
+    products: w.products?.join(" / "),
+    projects: w.projects?.join(" / "),
     directories: w.knowledgeDirectories ?? (w.knowledge ? [w.knowledge] : []),
     pending: tasks
       .filter((t) => t.workspace === w.id && !t.closedAt)
@@ -315,6 +256,8 @@ export function WorkspaceForm({
             shortName: value.id,
             name: value.name,
             description: value.description,
+            products: readWorkspaceLabels(value.products),
+            projects: readWorkspaceLabels(value.projects),
             knowledgeSourceIds: value.knowledgeSourceIds ?? [],
             knowledgeDirectories: value.directories,
             expectedRevision: workspace?.revision,

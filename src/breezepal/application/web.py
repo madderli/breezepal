@@ -13,18 +13,16 @@ from breezepal.identity.service import IdentityError, IdentityService, LOGIN_ROL
 from breezepal.identity.credentials import CredentialVault
 
 COOKIE = 'breezepal_session'
-LEGACY_COOKIE = 'beivymate_session'
 
 
 def session_token(request: Request):
-    return request.cookies.get(COOKIE) or request.cookies.get(LEGACY_COOKIE)
+    return request.cookies.get(COOKIE)
 
 
 def revoke_session_cookies(service, request, response):
-    for name in (LEGACY_COOKIE, COOKIE):
-        if token := request.cookies.get(name):
-            service.logout(token)
-            response.delete_cookie(name, path='/api')
+    if token := request.cookies.get(COOKIE):
+        service.logout(token)
+        response.delete_cookie(COOKIE, path='/api')
 
 
 class Login(BaseModel):
@@ -130,10 +128,16 @@ def create_app(data_dir: Path, setup_token: str, *, origins=None, vault=None, wo
                 return JSONResponse({'message': '请求来源未获允许。'}, status_code=403)
             if request.headers.get('sec-fetch-site') == 'cross-site':
                 return JSONResponse({'message': '不接受跨站操作。'}, status_code=403)
-            if ((request.url.path == '/api/v1/tasks' and request.method == 'POST') or
-                    (request.url.path == '/api/v1/skill-authoring' and request.method == 'PUT')):
+            task_create = request.url.path == '/api/v1/tasks' and request.method == 'POST'
+            task_upload = (
+                request.method == 'PATCH' and request.url.path.startswith('/api/v1/tasks/')
+                and request.url.path.count('/') == 4
+                and request.headers.get('content-type', '').startswith('multipart/form-data')
+            )
+            skill_upload = request.url.path == '/api/v1/skill-authoring' and request.method == 'PUT'
+            if task_create or task_upload or skill_upload:
                 try:
-                    capability = 'task.create' if request.url.path == '/api/v1/tasks' else 'configuration.manage'
+                    capability = 'task.create' if task_create else 'task.manage' if task_upload else 'configuration.manage'
                     service.require(session_token(request), request.headers.get('x-csrf-token', ''), capability)
                 except IdentityError as exc:
                     return JSONResponse({'message': str(exc)}, status_code=exc.status)
@@ -141,7 +145,7 @@ def create_app(data_dir: Path, setup_token: str, *, origins=None, vault=None, wo
             chunks = []
             async for chunk in request.stream():
                 total += len(chunk)
-                if total > (101 * 1024 * 1024 if request.url.path == '/api/v1/tasks' and request.method == 'POST' else 28 * 1024 * 1024 if request.url.path == '/api/v1/skill-authoring' and request.method == 'PUT' else 256 * 1024):
+                if total > (101 * 1024 * 1024 if task_create or task_upload else 28 * 1024 * 1024 if skill_upload else 256 * 1024):
                     return JSONResponse({'message': '请求过大。'}, status_code=413)
                 chunks.append(chunk)
             request._body = b''.join(chunks)
@@ -249,6 +253,8 @@ def create_app(data_dir: Path, setup_token: str, *, origins=None, vault=None, wo
     from breezepal.workflows.api import workflow_router
     workflows = Workflows(paths.workflows, skill_center, skill_center.registry, portal, model_catalog)
     app.state.workflow_center = workflows
+    portal.workflow_center = workflows
+    portal.allow_legacy_task_workflows = workflow_root is not None
     app.include_router(workflow_router(workflows, require))
     try:
         portal.initialize_references()

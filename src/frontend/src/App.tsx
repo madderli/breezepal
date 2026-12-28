@@ -290,7 +290,7 @@ export default function App() {
     }
   }
   const pending = board.tasks.filter((t) =>
-    ["review", "authorization", "blocked", "failed", "uncertain"].includes(
+    ["review", "failed"].includes(
       t.status,
     ),
   );
@@ -370,14 +370,14 @@ export default function App() {
             {session?.authenticated ? (
               <>
                 {board.tasks.some(
-                  (t) => !["completed", "stopped"].includes(t.status),
+                  (t) => !["completed", "closed"].includes(t.status),
                 ) ? (
                   <>
                     <p>
                       你还有{" "}
                       {
                         board.tasks.filter(
-                          (t) => !["completed", "stopped"].includes(t.status),
+                          (t) => !["completed", "closed"].includes(t.status),
                         ).length
                       }{" "}
                       个未完成任务。选择一个任务，我会在右侧为你展示工作流程与当前状态。
@@ -385,7 +385,7 @@ export default function App() {
                     <div className="briefing-tasks">
                       {board.tasks
                         .filter(
-                          (t) => !["completed", "stopped"].includes(t.status),
+                          (t) => !["completed", "closed"].includes(t.status),
                         )
                         .map((t) => (
                           <button
@@ -1389,7 +1389,7 @@ export default function App() {
       {modal === "task" && can("task.create") && (
         <TaskForm
           board={board}
-          initial={workspace?.id}
+          initial={route.page === "workspace" ? workspace?.id : undefined}
           close={() => setModal(null)}
           saved={refresh}
         />
@@ -1398,6 +1398,7 @@ export default function App() {
         <TaskEdit
           task={editingTask}
           workflows={board.workflows}
+          board={board}
           close={() => setEditingTask(null)}
           saved={refresh}
         />

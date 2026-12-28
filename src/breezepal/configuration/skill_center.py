@@ -50,8 +50,8 @@ class SkillCenter:
         header_lines = entry.read_text(encoding='utf-8').splitlines()
         closing = next(i for i in range(1, len(header_lines)) if header_lines[i].strip() == '---')
         raw_header = '\n'.join(header_lines[1:closing])
-        from breezepal.configuration.skill_authoring import authoring_metadata, FORMAT, skill_settings_path
-        settings_path = skill_settings_path(directory)
+        from breezepal.configuration.skill_authoring import authoring_metadata, FORMAT, SETTINGS_FILE
+        settings_path = directory / SETTINGS_FILE
         if settings_path.is_symlink():
             raise ValueError('技能配置不能为符号链接')
         if settings_path.exists():

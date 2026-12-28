@@ -503,7 +503,7 @@ test("real model management, HTTP calls, inheritance, chat and frozen skill run"
   ).json();
   await page.evaluate(() =>
     localStorage.setItem(
-      "beivymate.ui.v1.models",
+      "breezepal.ui.v1.models",
       JSON.stringify({
         services: [
           {
@@ -557,7 +557,7 @@ test("real model management, HTTP calls, inheritance, chat and frozen skill run"
     )
     .toBe(beforeMigration.models.length + 1);
   expect(
-    await page.evaluate(() => localStorage.getItem("beivymate.ui.v1.models")),
+    await page.evaluate(() => localStorage.getItem("breezepal.ui.v1.models")),
   ).toContain("历史自定义模型");
   const upgradeContent = `---\nid: ui_upgrade\nname: UI 升级技能\ndescription: 升级验收\nrole: common\nmodel: "${modelB.id}"\nmodel_preference: {"mode":"specific","model":"${modelB.id}","capabilities":[]}\n---\n指令内容。`;
   const skillSaved = await page.request.put("/api/v1/skill-center/ui_upgrade", {
@@ -639,7 +639,7 @@ test("real model management, HTTP calls, inheritance, chat and frozen skill run"
   await expect(page.getByRole("button", { name: "保存设置", exact: true })).toBeEnabled();
   await expect(activeStat).toHaveText(String(totalEnabled - 1));
   await page.evaluate(() => {
-    localStorage.setItem("beivymate.ui.v1.workflow-library", JSON.stringify([{
+    localStorage.setItem("breezepal.ui.v1.workflow-library", JSON.stringify([{
       id: "fake-browser-flow", name: "浏览器演示工作流", description: "demo", source: "custom",
       enabled: true, roles: ["tester"], finalOutput: "demo", updated: "刚刚",
       skills: ["requirement_understand"],

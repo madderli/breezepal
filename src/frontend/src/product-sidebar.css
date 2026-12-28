@@ -1,5 +1,5 @@
 .agent-demo .product-sidebar {
-  width: 300px;
+  width: 250px;
   height: 100dvh;
   position: sticky;
   top: 0;
@@ -12,30 +12,33 @@
     2px 0 5px #293c3205;
   padding: 0;
   flex-shrink: 0;
+  --ps-hover: #f2f6ee;
+  --ps-selected: #e9f0e4;
+  --ps-selected-ink: #356b54;
 }
 .product-sidebar .ps-topbar {
-  height: 64px;
-  flex: 0 0 64px;
-  padding: 0 16px;
+  position: relative;
+  flex: 0 0 78px;
+  padding: 0 18px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  gap: 12px;
   border-bottom: 1px solid #dfe6da;
   box-shadow:
     0 1px 0 #ffffff,
     0 2px 3px #293c3206;
 }
-.product-sidebar .product-brand-artwork {
+.product-sidebar .ps-topbar:has(.ps-role-wrap) { justify-content: space-between; }
+.product-sidebar .ps-brand {
   display: block;
-  width: 148px;
-  height: auto;
+  width: 156px;
   min-width: 0;
+  height: auto;
 }
 .ps-role-wrap {
   flex-shrink: 0;
 }
-.agent-demo .product-sidebar .ps-role-pill,
 .product-sidebar .ps-role-wrap select {
   display: flex;
   align-items: center;
@@ -70,6 +73,10 @@
   border: 0;
 }
 .ps-workbench {
+  --ps-menu-height: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -77,6 +84,7 @@
   overscroll-behavior: contain;
 }
 .ps-section-heading {
+  flex-shrink: 0;
   height: 28px;
   display: flex;
   align-items: center;
@@ -95,8 +103,9 @@
   white-space: nowrap;
 }
 .agent-demo .product-sidebar .ps-nav-item {
+  flex-shrink: 0;
   width: 100%;
-  height: 48px;
+  height: var(--ps-menu-height);
   padding: 0 12px;
   display: flex;
   align-items: center;
@@ -115,12 +124,14 @@
   display: block;
 }
 .agent-demo .product-sidebar .ps-nav-item:hover,
-.agent-demo .product-sidebar .ps-tool-item:hover {
-  background: #f2f6ee;
+.agent-demo .product-sidebar .ps-tool-item:hover,
+.agent-demo .product-sidebar .ps-workspace-heading:hover,
+.agent-demo .product-sidebar .ps-workspace-row:hover {
+  background: var(--ps-hover);
 }
-.agent-demo .product-sidebar .ps-nav-item.active {
-  background: #e9f0e4;
-  color: #356b54;
+.agent-demo .product-sidebar :is(.ps-nav-item, .ps-tool-item, .ps-workspace-heading, .ps-workspace-row).active {
+  background: var(--ps-selected);
+  color: var(--ps-selected-ink);
 }
 .ps-count {
   margin-left: auto;
@@ -136,27 +147,27 @@
   font-weight: 600;
 }
 .ps-workspace-heading {
-  display: flex;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  width: 100%;
   border-radius: 11px;
-  align-items: center;
+  align-items: stretch;
 }
-.agent-demo .product-sidebar .ps-workspace-heading.active,
-.agent-demo .product-sidebar .ps-workspace-heading.active .ps-nav-item {
-  background: #e9f0e4;
-  color: #356b54;
-}
-.agent-demo .product-sidebar .ps-workspace-heading .ps-nav-item {
-  flex: 1;
-  width: auto;
+.agent-demo .product-sidebar .ps-workspace-heading > .ps-nav-item,
+.agent-demo .product-sidebar .ps-workspace-heading > .ps-workspace-toggle {
   min-width: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
 }
-.agent-demo .product-sidebar .ps-workspace-toggle {
-  width: 38px;
-  height: 40px;
-  padding: 0;
-  margin-right: 4px;
+.agent-demo .product-sidebar .ps-workspace-heading > .ps-workspace-toggle {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--ps-menu-height);
+  padding: 0 12px 0 0;
   border-radius: 8px;
-  color: #849089;
 }
 .ps-workspace-toggle .ps-icon {
   transition: transform 0.18s;
@@ -167,14 +178,16 @@
 .agent-demo .product-sidebar .ps-workspaces {
   flex: none;
   overflow: visible;
-  padding: 2px 0 8px 42px;
+  display: grid;
+  gap: 4px;
+  padding: 0 0 4px 42px;
 }
 .product-sidebar .ps-workspaces[hidden] {
   display: none;
 }
 .agent-demo .product-sidebar .ps-workspace-row {
   width: 100%;
-  height: 44px;
+  height: 36px;
   padding: 0 8px;
   gap: 9px;
   border-radius: 9px;
@@ -183,11 +196,6 @@
   font-size: 13px;
   font-weight: 400;
   text-align: left;
-}
-.agent-demo .product-sidebar .ps-workspace-row:hover,
-.agent-demo .product-sidebar .ps-workspace-row.active {
-  background: #f2f6ee;
-  color: #356b54;
 }
 .ps-workspace-row > .ps-icon {
   margin-left: auto;
@@ -222,9 +230,10 @@
   margin: 8px;
 }
 .ps-tools {
-  --ps-tool-row-height: 44px;
+  --ps-tool-row-height: 38px;
   display: grid;
   grid-template-rows: auto repeat(4, var(--ps-tool-row-height));
+  gap: 4px;
   flex: none;
   margin-top: 12px;
   padding-top: 10px;
@@ -246,10 +255,6 @@
   font-weight: 500;
   border-radius: 10px;
   background: transparent;
-}
-.agent-demo .product-sidebar .ps-tool-item.active {
-  background: #f2f6ee;
-  color: #243732;
 }
 .ps-account-bar {
   position: relative;
@@ -300,9 +305,10 @@
 }
 .ps-account-copy small {
   font-size: 11px;
-  color: #849089;
+  color: #697b71;
   margin-top: 4px;
   display: block;
+  overflow-wrap: anywhere;
 }
 .ps-account-actions {
   display: flex;
@@ -345,7 +351,7 @@
     display: none;
     position: fixed;
     inset: 0 auto 0 0;
-    width: min(390px, calc(100vw - 20px));
+    width: min(325px, calc(100vw - 20px));
     height: 100dvh;
     z-index: 60;
     box-shadow: 10px 0 30px #26382222;
@@ -356,6 +362,11 @@
   .agent-demo .product-sidebar .ps-close {
     display: grid;
     place-items: center;
+    position: absolute;
+    inset-inline-end: 12px;
+  }
+  .product-sidebar .ps-topbar:has(.ps-role-wrap) {
+    padding-inline-end: 44px;
   }
   .agent-demo .ps-backdrop {
     display: block;
@@ -370,11 +381,11 @@
 }
 @media (max-width: 360px) {
   .product-sidebar .ps-topbar {
-    padding-inline: 12px;
+    padding-inline-start: 12px;
     gap: 6px;
   }
-  .product-sidebar .product-brand-artwork {
-    width: 116px;
+  .product-sidebar .ps-brand {
+    width: 132px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -388,14 +399,6 @@
   box-sizing: border-box;
   min-width: 32px;
   padding-inline: 4px;
-}
-.agent-demo .product-sidebar .ps-workspace-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
-  margin-right: 12px;
 }
 .agent-demo .product-sidebar .ps-workspace-row {
   padding-right: 21px;

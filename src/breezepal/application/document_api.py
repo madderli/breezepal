@@ -34,9 +34,9 @@ def document_router(store, require):
         return require(request, 'documents.manage')['user']['id']
 
     @router.get('')
-    def documents(request: Request, task: str | None = None, output: str | None = None):
+    def documents(request: Request, task: str | None = None, output: str | None = None, reports: bool = False):
         user = owner(request)
-        return {'items': call(lambda: store.list(user, task, output))}
+        return {'items': call(lambda: store.list(user, task, output, reports=reports))}
 
     @router.get('/knowledge-candidates')
     def candidates(request: Request):

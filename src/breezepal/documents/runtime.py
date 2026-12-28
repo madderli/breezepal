@@ -46,8 +46,9 @@ def materialize(definition, context):
         if hasattr(subject, 'round_number'):rounds = [subject.round_number]
         output_origin = origin.model_copy(update={'rounds': rounds, 'function': context.get('function_id')})
         identity=uuid5(NAMESPACE_URL,f'{run}:{step}:{policy.id}').hex
+        route = context.get('task_output_routes', {}).get(step, {}).get(policy.id)
         ref=store.create(owner_for(context),policy,output_origin,content,identity=identity,inputs=inputs,
-            task_root=root)
+            task_root=route['root'] if route else root)
         references[policy.id]=ref.model_dump()
     all_refs=dict(context.get('document_outputs',{}));all_refs[step]=references
     context.set('document_outputs',all_refs)

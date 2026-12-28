@@ -5,7 +5,7 @@ import sqlite3
 from fastapi.testclient import TestClient
 import pytest
 
-from breezepal.application.web import create_app, COOKIE, LEGACY_COOKIE
+from breezepal.application.web import create_app, COOKIE
 from breezepal.identity.service import IdentityService, IdentityError
 
 PASSWORD = 'Test-password-long-123!'
@@ -277,19 +277,19 @@ def test_existing_cookie_still_authorizes_and_logs_out(portal):
     csrf = login(client)
     token = client.cookies.get(COOKIE)
     client.cookies.clear()
-    client.cookies.set(LEGACY_COOKIE, token, domain='127.0.0.1', path='/api')
+    client.cookies.set(COOKIE, token, domain='127.0.0.1', path='/api')
     assert client.get('/api/v1/session').json()['authenticated']
     assert client.get('/api/v1/workbench').status_code == 200
     assert client.delete('/api/v1/session', headers=csrf).status_code == 200
     assert not app.state.identity.session(token)['authenticated']
-    assert LEGACY_COOKIE not in client.cookies
+    assert COOKIE not in client.cookies
 
 
 def test_existing_keyring_entries_are_read_and_deleted(monkeypatch):
     from breezepal.identity.credentials import CredentialVault
 
     class Backend:
-        entries = {('BeIvyMate', 'owner:service'): 'old-value'}
+        entries = {('BreezePal', 'owner:service'): 'old-value'}
 
         def get_password(self, service, account):
             return self.entries.get((service, account))

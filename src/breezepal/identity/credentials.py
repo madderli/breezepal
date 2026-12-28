@@ -5,7 +5,6 @@ from breezepal.identity.service import IdentityError
 
 class CredentialVault:
     service = 'BreezePal'
-    legacy_service = 'BeIvyMate'
 
     def _backend(self):
         backend = keyring.get_keyring()
@@ -28,8 +27,7 @@ class CredentialVault:
         try:
             backend = self._backend()
             account = f'{user_id}:{connection}'
-            secret = backend.get_password(self.service, account)
-            return backend.get_password(self.legacy_service, account) if secret is None else secret
+            return backend.get_password(self.service, account)
         except IdentityError:
             raise
         except Exception:
@@ -39,10 +37,8 @@ class CredentialVault:
         try:
             backend = self._backend()
             account = f'{user_id}:{connection}'
-            # Delete the legacy entry first so a retry cannot expose an old secret.
-            for service in (self.legacy_service, self.service):
-                if backend.get_password(service, account) is not None:
-                    backend.delete_password(service, account)
+            if backend.get_password(self.service, account) is not None:
+                backend.delete_password(self.service, account)
         except keyring.errors.PasswordDeleteError:
             raise IdentityError('凭据删除失败，请检查系统授权后重试。', 503) from None
         except IdentityError:

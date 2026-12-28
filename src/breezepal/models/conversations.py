@@ -47,7 +47,13 @@ class Conversations:
             raise IdentityError('对话所属任务或工作区不存在',404)
         if write and prefix == 'task' and value.get('closedAt'):
             raise IdentityError('任务已关闭，对话仅可查看。', 409)
-        return json.dumps({k:value.get(k) for k in ('id','name','title','description','status','closedAt','paused')},ensure_ascii=False)
+        facts = {key: value.get(key) for key in ('id', 'name', 'title', 'description', 'status', 'closedAt', 'paused')}
+        if prefix == 'task':
+            facts['steps'] = [
+                {'name': step['name'], 'status': step['status'], 'detail': step.get('detail', '')[:500]}
+                for step in value.get('steps', [])[:100]
+            ]
+        return json.dumps(facts, ensure_ascii=False)
 
     def messages(self,owner,context):
         self.context(owner,context)

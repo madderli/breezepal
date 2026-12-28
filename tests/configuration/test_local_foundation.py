@@ -84,20 +84,15 @@ def test_paths_and_non_destructive_migration(tmp_path, monkeypatch):
     assert entry.exists()
 
 
-def test_renamed_data_root_preserves_existing_installation(tmp_path, monkeypatch):
+def test_default_and_configured_data_root(tmp_path, monkeypatch):
     from breezepal.foundation.paths import app_setting, data_directory
 
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
     monkeypatch.delenv('BREEZEPAL_DATA_DIR', raising=False)
-    monkeypatch.delenv('BEIVYMATE_DATA_DIR', raising=False)
     assert data_directory() == tmp_path / '.breezepal'
-    legacy = tmp_path / '.beivymate'
-    legacy.mkdir()
-    assert data_directory() == legacy
-    monkeypatch.setenv('BEIVYMATE_DATA_DIR', str(tmp_path / 'old-override'))
-    assert data_directory() == tmp_path / 'old-override'
+    (tmp_path / '.breezepal').mkdir()
+    assert data_directory() == tmp_path / '.breezepal'
     monkeypatch.setenv('BREEZEPAL_DATA_DIR', str(tmp_path / 'new-override'))
     assert data_directory() == tmp_path / 'new-override'
-    monkeypatch.setenv('BEIVYMATE_SKILLS_DIR', '/legacy-skills')
-    monkeypatch.delenv('BREEZEPAL_SKILLS_DIR', raising=False)
-    assert app_setting('SKILLS_DIR') == '/legacy-skills'
+    monkeypatch.setenv('BREEZEPAL_SKILLS_DIR', '/custom-skills')
+    assert app_setting('SKILLS_DIR') == '/custom-skills'

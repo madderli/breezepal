@@ -31,7 +31,7 @@ test("disconnected default shows no fixture records, fake login or writable acti
   );
   await page.addInitScript(() =>
     localStorage.setItem(
-      "beivymate.ui-m01.v1",
+      "breezepal.ui-m01.v1",
       JSON.stringify({ tasks: [{ title: "不能当作正式记录" }] }),
     ),
   );
@@ -46,7 +46,7 @@ test("disconnected default shows no fixture records, fake login or writable acti
   expect(
     await page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem("beivymate.ui-m01.v1")!).tasks[0].title,
+        JSON.parse(localStorage.getItem("breezepal.ui-m01.v1")!).tasks[0].title,
     ),
   ).toBe("不能当作正式记录");
 });

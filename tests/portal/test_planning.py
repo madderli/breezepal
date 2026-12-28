@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2] / 'resources/configuration/workflow'
 
 @pytest.fixture
 def portal(tmp_path):
-    app = create_app(tmp_path, 'setup', builtin_skill_root=Path(__file__).resolve().parents[2] / 'tests/fixtures/legacy-resources/skills')
+    app = create_app(tmp_path, 'setup', workflow_root=ROOT, builtin_skill_root=Path(__file__).resolve().parents[2] / 'tests/fixtures/legacy-resources/skills')
     with TestClient(app, base_url='http://127.0.0.1:8000', headers={'origin':'http://127.0.0.1:5173'}) as c:
         assert c.post('/api/v1/account/initialize',json={'username':'tester','password':'Secure-Password-123!','name':'测试人员','setupToken':'setup'}).status_code==201
         session = c.post('/api/v1/session',json={'username':'tester','password':'Secure-Password-123!'}).json()
@@ -31,7 +31,7 @@ def workspace_id(client, short_name):
 
 
 def create(c, *, related=None, key='create-key', **changes):
-    data={'title':'支付需求','workspace':workspace_id(c, 'HIS'),'workflow':'uat','description':'验证支付','version':'1','environment':'uat','locale':'zh-CN','relatedWorkspaces':json.dumps([workspace_id(c, name) for name in related or []])}
+    data={'title': '支付需求' if key == 'create-key' else f'支付需求 {key}', 'workspace':workspace_id(c, 'HIS'),'workflow':'uat','description':'验证支付','version':'1','environment':'uat','locale':'zh-CN','relatedWorkspaces':json.dumps([workspace_id(c, name) for name in related or []])}
     data.update(changes)
     return c.post('/api/v1/tasks', data=data,files=[('attachments',('需求.md','支付业务'.encode(),'text/markdown'))],headers={'idempotency-key':key})
 
@@ -45,7 +45,7 @@ def test_group_persistence_attachments_and_retry(portal):
     r=create(c,related=['CIS']);assert r.status_code==201,r.text
     assert create(c,related=['CIS']).json()==r.json()
     board=c.get('/api/v1/workbench').json(); tasks=board['tasks']
-    assert len(tasks)==2 and tasks[0]['id'].endswith('-M') and tasks[1]['id'].endswith('-R01')
+    assert len(tasks)==2 and tasks[0]['id'] == 'HIS-AA000' and tasks[1]['id'] == 'CIS-AA000'
     assert tasks[0]['group']==tasks[1]['group'] and tasks[0]['main'] and not tasks[1]['main']
     assert create(c,related=['CIS'],title='不同内容').status_code==409
     again=PortalService(service.root, ROOT)
@@ -57,6 +57,23 @@ def test_group_persistence_attachments_and_retry(portal):
         assert response.headers['content-disposition'].startswith('attachment;')
     assert again.board('other-user')['tasks']==[]
     with pytest.raises(IdentityError): again.attachment('other-user',tasks[0]['id'],tasks[0]['attachments'][0]['id'])
+
+
+def test_task_priority_defaults_validates_and_persists(portal):
+    client, _, _ = portal
+    assert create(client, key='invalid-priority', priority='invalid').status_code == 422
+    assert create(client).status_code == 201
+    task = client.get('/api/v1/workbench').json()['tasks'][0]
+    assert task['priority'] == 'medium'
+    url = f"/api/v1/tasks/{task['id']}"
+    change = {'priority': 'urgent', 'expectedRevision': task['revision']}
+    assert client.patch(url, json=change).status_code == 200
+    updated = client.get('/api/v1/workbench').json()['tasks'][0]
+    assert updated['priority'] == 'urgent'
+    assert client.patch(url, json=change).status_code == 409
+    assert action(client, updated, 'close').status_code == 200
+    closed = client.get('/api/v1/workbench').json()['tasks'][0]
+    assert client.patch(url, json={'priority': 'low', 'expectedRevision': closed['revision']}).status_code == 409
 
 
 def test_configuration_conflict_and_manual_edit(portal):
@@ -133,7 +150,7 @@ def test_parallel_numbering(portal):
     c, service, owner = portal
     fields={'title':'需求','workspace':workspace_id(c, 'HIS'),'workflow':'uat','description':'正文','version':'1','environment':'uat'}
     with ThreadPoolExecutor(max_workers=4) as pool:
-        ids=list(pool.map(lambda n:service.create_task(owner,fields,[],str(n))['id'],range(8)))
+        ids=list(pool.map(lambda n:service.create_task(owner,{**fields, 'title': f'需求 {n}'},[],str(n))['id'],range(8)))
     assert len(set(ids))==8
 
 
@@ -147,6 +164,36 @@ def test_optional_execution_fields_and_strategy_roundtrip(portal):
         assert task['analysisStrategy'] == strategy
         assert f'analysisStrategy: "{strategy}"' in Path(task['configPath']).read_text()
         assert c.patch('/api/v1/tasks/' + task['id'], json={'environment': '', 'testCasesPath': '', 'expectedRevision': task['revision']}).status_code == 200
+
+
+def test_blank_task_projects_inherit_from_each_workspace(portal):
+    c, service, owner = portal
+    for workspace in service.board(owner)['workspaces']:
+        response = c.patch(f"/api/v1/workspaces/{workspace['id']}", json={
+            'expectedRevision': workspace['revision'],
+            'products': ['临床', '收费'],
+            'projects': ['一期', '二期'] if workspace['shortName'] == 'HIS' else ['门诊'],
+        })
+        assert response.status_code == 200, response.text
+
+    spaces = service.board(owner)['workspaces']
+    assert all(w['products'] == ['临床', '收费'] for w in spaces)
+    response = create(c, related=['CIS'], projects=json.dumps([]))
+    assert response.status_code == 201, response.text
+    tasks = service.board(owner)['tasks']
+    main = next(task for task in tasks if task['main'])
+    member = next(task for task in tasks if not task['main'])
+    assert main['projects'] == ['一期', '二期']
+    assert member['projects'] == ['门诊']
+    assert main['products'] == member['products'] == ['临床', '收费']
+
+    for projects, expected in [(['专项'], ['专项']), ([], ['门诊'])]:
+        response = c.patch(f"/api/v1/tasks/{member['id']}", json={
+            'expectedRevision': member['revision'], 'projects': projects,
+        })
+        assert response.status_code == 200, response.text
+        member = next(task for task in service.board(owner)['tasks'] if task['id'] == member['id'])
+        assert member['projects'] == expected
 
 
 def test_task_products_and_projects_are_persisted_per_member(portal):
@@ -381,3 +428,66 @@ def test_disable_all_workspaces_and_reenable(portal):
     assert all(w['paused'] for w in cleared['workspaces'])
     assert c.patch(second_url, json={'paused': False, 'expectedRevision': cleared['workspaces'][1]['revision']}).status_code == 200
     assert [w['id'] for w in service.board(owner)['workspaces'] if not w['paused']] == [second['id']]
+
+def test_task_numbering_name_and_existing_links(portal):
+    c, service, owner = portal
+    workspace = workspace_id(c, 'HIS')
+    first = create(c, title='共同需求').json()['id']
+    assert first == 'HIS-AA000'
+    assert create(c, key='duplicate', title='共同需求').status_code == 409
+    with service.db() as db:
+        db.execute('UPDATE task_sequence SET number=999 WHERE workspace=?', (workspace,))
+    second = create(c, key='linked', executionType='workflow', reviewMode='inherit',
+                    relationships=json.dumps([{'taskId': first, 'direction': 'predecessor'}]))
+    assert second.status_code == 201, second.text
+    second_id = second.json()['id']
+    assert second_id == 'HIS-AB000'
+    board = c.get('/api/v1/workbench').json()
+    first_task, second_task = board['tasks']
+    assert len(board['tasks']) == 2
+    assert first_task['relationships'] == [{'taskId': second_id, 'direction': 'successor'}]
+    assert second_task['blockedBy'] == [first]
+    blocked = c.post(f'/api/v1/tasks/{second_id}/runs', json={'expectedRevision': second_task['revision']},
+                     headers={'idempotency-key': 'blocked-run'})
+    assert blocked.status_code == 409
+    assert first in blocked.json()['message']
+    change = c.patch(f'/api/v1/tasks/{second_id}', json={
+        'expectedRevision': second_task['revision'], 'title': '更名后的需求',
+    })
+    assert change.status_code == 200 and change.json()['id'] == second_id
+
+
+def test_tasks_reject_inaccessible_roles_executions_and_cyclic_links(portal):
+    c, service, owner = portal
+    first = create(c).json()['id']
+    second = create(c, key='second', relationships=json.dumps([
+        {'taskId': first, 'direction': 'predecessor'},
+    ])).json()['id']
+    third = create(c, key='third', relationships=json.dumps([
+        {'taskId': second, 'direction': 'predecessor'},
+    ])).json()['id']
+    first_task = service.board(owner)['tasks'][0]
+    response = c.patch(f'/api/v1/tasks/{first}', json={
+        'expectedRevision': first_task['revision'],
+        'relationships': [{'taskId': second, 'direction': 'successor'},
+                          {'taskId': third, 'direction': 'predecessor'}],
+    })
+    assert response.status_code == 409 and '循环' in response.json()['message']
+    assert service.task_predecessors(first) == []
+    assert service.task_options('product')['workflows'] == []
+    assert create(c, key='invalid', skill='requirement_understand').status_code == 422
+
+
+
+def test_task_name_display_width_on_create_and_edit(portal):
+    c, _, _ = portal
+    assert create(c, key='long-latin', title='a' * 61).status_code == 422
+    assert create(c, key='long-chinese', title='中' * 31).status_code == 422
+    created = create(c, key='maximum-title', title='中' * 29 + 'QA')
+    assert created.status_code == 201, created.text
+    id = created.json()['id']
+    task = next(task for task in c.get('/api/v1/workbench').json()['tasks'] if task['id'] == id)
+    edited = c.patch(f'/api/v1/tasks/{id}', json={'title': 'A' * 60 + '中', 'expectedRevision': task['revision']})
+    assert edited.status_code == 422, edited.text
+    edited = c.patch(f'/api/v1/tasks/{id}', json={'title': 'A' * 60, 'expectedRevision': task['revision']})
+    assert edited.status_code == 200, edited.text

@@ -13,15 +13,11 @@ import { statusLabels, type Status } from "./model";
 const icons = {
   running: LoaderCircle,
   review: CircleHelp,
-  blocked: TriangleAlert,
   pending: Clock3,
   completed: CheckCircle2,
+  closed: CheckCircle2,
   paused: Pause,
   failed: TriangleAlert,
-  queued: Clock3,
-  authorization: CircleHelp,
-  uncertain: CircleHelp,
-  stopped: Pause,
 };
 export function Badge({ status }: { status: Status }) {
   const Icon = icons[status];

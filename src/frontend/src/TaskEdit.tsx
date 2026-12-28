@@ -1,175 +1,159 @@
 import { useState } from "react";
 import { Dialog } from "./components";
 import { request } from "./api";
-import { readTaskScope, TaskScopeFields } from "./TaskScopeFields";
-import type { Task, Workflow } from "./model";
+import { taskTitleLength, taskTitleLimit, readTaskScope, TaskDescription, TaskMoreFields, TaskScopeFields } from "./TaskScopeFields";
+import { TaskOutputFields, useTaskOptions } from "./TaskOutputFields";
+import { TaskLinksFields } from "./TaskLinksFields";
+import { TaskPriorityField } from "./TaskPriorityField";
+import type { Board, Task, Workflow } from "./model";
 
-export function TaskEdit({
-  task,
-  workflows,
-  close,
-  saved,
-}: {
+const reviewLabels: Record<string, string> = {
+  inherit: "无需配置",
+  manual: "人工确认",
+  auto: "自动确认",
+  combination: "组合确认",
+};
+
+export function TaskEdit({ task, workflows, board, priorityOnly = false, close, saved }: {
   task: Task;
   workflows: Workflow[];
+  board: Board;
+  priorityOnly?: boolean;
   close: () => void;
   saved: () => Promise<void>;
 }) {
+  const [priority, setPriority] = useState(task.priority ?? "medium");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [links, setLinks] = useState(task.relationships ?? []);
+  const [linksChanged, setLinksChanged] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const workspace = board.workspaces.find((item) => item.id === task.workspace);
+  const { options, error: optionsError } = useTaskOptions();
+  const [workflow, setWorkflow] = useState(task.workflow);
+  const [outputSettings, setOutputSettings] = useState(task.outputSettings ?? []);
+  const stepSkill = options?.skills.find((item) => item.id === task.skill);
+  const steps = task.skill
+    ? stepSkill && [{ ...stepSkill, id: "skill" }]
+    : options?.workflows.find((item) => item.id === workflow)?.steps;
+  const executionLabel = task.skill ? "技能" : "工作流";
+
   return (
-    <Dialog
-      title="编辑任务配置"
-      close={() => {
-        if (!busy) close();
-      }}
-    >
-      <form
-        className="dialog-body"
-        noValidate
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          const scope = readTaskScope(data);
-          setBusy(true);
-          setError("");
-          try {
-            await request(`/tasks/${encodeURIComponent(task.id)}`, {
-              method: "PATCH",
-              body: JSON.stringify({
-                ...Object.fromEntries(data),
-                ...scope,
-                expectedRevision: task.revision,
-              }),
-            });
-            await saved();
-            close();
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <p>
-          当前修改只用于后续新运行，不影响已有运行快照。关联任务可分别配置；标识和工作空间归属保持不变。
-        </p>
-        <fieldset disabled={busy}>
-          <label>
-            任务名称
-            <input name="title" defaultValue={task.title} />
-          </label>
-          <TaskScopeFields task={task} />
-          <label>
-            需求与工作目标
-            <textarea name="description" defaultValue={task.description} />
-          </label>
-          <label>
-            工作流
-            <select name="workflow" defaultValue={task.workflow}>
-              {workflows.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            目标版本
-            <input name="version" defaultValue={task.version} />
-          </label>
-          <label>
-            环境标识
-            <input
-              name="environment"
-              placeholder="可选，执行测试前配置"
-              defaultValue={task.environment}
-            />
-          </label>
-          <label>
-            交付语言
-            <select name="locale" defaultValue={task.locale}>
-              <option value="zh-CN">中文</option>
-              <option value="en-US">英语</option>
-            </select>
-          </label>
-          <label>
-            任务类型
-            <select
-              name="taskType"
-              defaultValue={task.taskType || "requirement"}
-            >
-              <option value="requirement">完整需求</option>
-              <option value="incremental">增量需求</option>
-              <option value="defect">缺陷验证</option>
-              <option value="regression">回归测试</option>
-            </select>
-          </label>
-          <label>
-            分析策略
-            <select
-              name="analysisStrategy"
-              defaultValue={task.analysisStrategy || "inherit"}
-            >
-              <option value="simple">简要</option>
-              <option value="inherit">使用工作流或技能设置</option>
-              <option value="standard">标准</option>
-              <option value="deep">深入</option>
-            </select>
-          </label>
-          <p className="muted strategy-help">
-            简要：聚焦直接相关规则与未知项；标准：覆盖常规分析维度；深入：进一步分析跨产品依赖、项目例外和版本影响。策略会保存到任务配置。
-          </p>
-          <label>
-            确认方式
-            <select
-              name="reviewMode"
-              defaultValue={task.reviewMode || "manual"}
-            >
-              <option value="manual">人工确认</option>
-              <option value="auto">自动确认</option>
-            </select>
-          </label>
-          <label>
-            客户产物目录
-            <input
-              name="outputDirectory"
-              defaultValue={task.outputDirectory}
-              placeholder="留空继承工作空间或个人设置"
-            />
-          </label>
-          <label>
-            用例保存路径
-            <input
-              name="testCasesPath"
-              placeholder="可选，设计用例时配置"
-              defaultValue={task.testCasesPath ?? ""}
-            />
-          </label>
-        </fieldset>
-        {error && (
-          <p className="notice error" role="alert">
-            {error}
-          </p>
-        )}
-        {error && (
-          <p>
-            草稿仍保留。可先复制修改内容，关闭后刷新任务，再重新打开核对；不会强制覆盖文件。
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button
-            className="secondary"
-            type="button"
-            disabled={busy}
-            onClick={close}
-          >
-            取消
-          </button>
-          <button className="primary" disabled={busy}>
-            保存任务
-          </button>
+    <Dialog title="编辑任务" className="wsd-dialog task-create-dialog" close={() => { if (!busy) close(); }}>
+      <form noValidate onSubmit={async (event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        if (data.has("planType") && data.get("planType") !== "manual" && !data.get("planAt")) {
+          setError("请在更多配置中填写计划开始时间。");
+          return;
+        }
+        const title = String(data.get("title") ?? "").trim();
+        if (!priorityOnly && !title) {
+          setError("请填写任务名称。");
+          return;
+        }
+        if (!priorityOnly && title !== task.title && taskTitleLength(title) > 60) {
+          setError(taskTitleLimit);
+          return;
+        }
+        if (!priorityOnly && !String(data.get("description") ?? "").trim()) {
+          setError("请填写任务描述。");
+          return;
+        }
+        const configuration = JSON.stringify(priorityOnly ? { priority, expectedRevision: task.revision } : {
+          priority,
+          ...Object.fromEntries(data),
+          ...readTaskScope(data),
+          outputSettings,
+          version: String(data.get("version") ?? "").trim() || "未指定",
+          ...(linksChanged ? { relationships: links } : {}),
+          expectedRevision: task.revision,
+        });
+        const upload = new FormData();
+        upload.set("configuration", configuration);
+        files.forEach((file) => upload.append("attachments", file));
+        setBusy(true);
+        setError("");
+        try {
+          await request(`/tasks/${encodeURIComponent(task.id)}`, {
+            method: "PATCH",
+            body: files.length ? upload : configuration,
+          });
+          await saved();
+          close();
+        } catch (error) {
+          setError((error as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <div className="wsd-form-scroll">
+          <fieldset disabled={busy} className="wsd-fields">
+            <section className="wsd-section">
+              <h3><span>01</span>基本信息</h3>
+              <div className="task-identity-fields">
+                <label>任务名称<input name="title" required maxLength={200} readOnly={priorityOnly} defaultValue={task.title} /></label>
+                <label>任务编号<input className="task-readonly task-number-field" readOnly value={task.id} /></label>
+                <label>所属工作空间<input className="task-readonly" readOnly value={workspace?.name ?? task.workspace} /></label>
+                <TaskPriorityField value={priority} change={setPriority} />
+              </div>
+              {!priorityOnly && <>
+              <TaskDescription description={task.description} files={files} change={setFiles} attachments={task.attachments} />
+              <TaskScopeFields task={task} workspace={workspace} />
+              </>}
+            </section>
+            {!priorityOnly && !task.runId && (
+              <section className="wsd-section">
+                <TaskLinksFields board={board} taskId={task.id} links={links} onChange={(value) => {
+                  setLinks(value);
+                  setLinksChanged(true);
+                }} />
+              </section>
+            )}
+            {!priorityOnly && <section className="wsd-section">
+              <h3><span>03</span>执行配置</h3>
+              <div className="task-execution-fields">
+                <label>执行类型<input className="task-readonly" readOnly value={executionLabel} /></label>
+                {task.executionType || task.skill ? (
+                  <label>{executionLabel}<input className="task-readonly" readOnly value={stepSkill?.name || task.skill || workflows.find((item) => item.id === task.workflow)?.name || task.workflow} /></label>
+                ) : (
+                  <label>
+                    工作流
+                    <select name="workflow" value={workflow} onChange={(event) => {
+                      setWorkflow(event.target.value);
+                      setOutputSettings([]);
+                    }}>
+                      {!options?.workflows.some((item) => item.id === task.workflow) && (
+                        <option value={task.workflow}>{workflows.find((item) => item.id === task.workflow)?.name ?? task.workflow}</option>
+                      )}
+                      {options?.workflows.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                )}
+                {task.executionType ? (
+                  <label>确认方式<input className="task-readonly" readOnly value={reviewLabels[task.reviewMode ?? "inherit"]} /></label>
+                ) : (
+                  <label>
+                    确认方式
+                    <select name="reviewMode" defaultValue={task.reviewMode || "manual"}>
+                      <option value="manual">人工确认</option>
+                      <option value="auto">自动确认</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+              {optionsError && <p className="wsd-error" role="alert">{optionsError}</p>}
+              {steps && <TaskOutputFields key={task.skill || workflow} steps={steps}
+                settings={outputSettings} onChange={setOutputSettings} />}
+              <TaskMoreFields task={task} />
+            </section>}
+          </fieldset>
+          {error && <p className="wsd-error" role="alert">{error}</p>}
         </div>
+        <footer className="wsd-form-footer">
+          <button className="wsd-secondary" type="button" disabled={busy} onClick={close}>取消</button>
+          <button className="wsd-primary" disabled={busy}>{busy ? "保存中…" : "保存任务"}</button>
+        </footer>
       </form>
     </Dialog>
   );
